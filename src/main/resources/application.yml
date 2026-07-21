@@ -1,6 +1,16 @@
 spring:
   application:
     name: event-reservation-api
+  datasource:
+    url: ${DATABASE_URL:jdbc:postgresql://localhost:5432/event_reservation}
+    username: ${DATABASE_USERNAME:event_reservation}
+    password: ${DATABASE_PASSWORD:event_reservation}
+  jpa:
+    hibernate:
+      ddl-auto: validate
+    open-in-view: false
+  flyway:
+    enabled: true
 
 server:
   port: ${SERVER_PORT:8080}
