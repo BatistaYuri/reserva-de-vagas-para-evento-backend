@@ -16,6 +16,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.context.ApplicationContext;
 import org.springframework.web.context.WebApplicationContext;
+import org.springframework.security.web.FilterChainProxy;
 
 @SpringBootTest(
 		properties = "spring.profiles.active=worker",
@@ -32,6 +33,7 @@ class WorkerRuntimeProfileIntegrationTest extends PostgreSQLIntegrationTest {
 		assertThat(applicationContext.getBeansOfType(EventController.class)).isEmpty();
 		assertThat(applicationContext.getBeansOfType(HealthController.class)).isEmpty();
 		assertThat(applicationContext.getBeansOfType(ReservationController.class)).isEmpty();
+		assertThat(applicationContext.getBeansOfType(FilterChainProxy.class)).isEmpty();
 		assertThat(applicationContext.getBeansOfType(NotificationQueuePublisher.class)).hasSize(1);
 		assertThat(applicationContext.getBeansOfType(PendingNotificationPublisher.class)).hasSize(1);
 		assertThat(applicationContext.getBeansOfType(NotificationQueueConsumer.class)).hasSize(1);

@@ -8,6 +8,7 @@ import java.net.http.HttpResponse;
 import java.util.UUID;
 import java.util.regex.Pattern;
 import com.yuri.eventreservation.database.PostgreSQLIntegrationTest;
+import com.yuri.eventreservation.auth.service.JwtService;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -28,6 +29,8 @@ class ReservationHttpIntegrationTest extends PostgreSQLIntegrationTest {
 	private int port;
 	@Autowired
 	private JdbcClient jdbcClient;
+	@Autowired
+	private JwtService jwtService;
 	private final HttpClient httpClient = HttpClient.newHttpClient();
 
 	@BeforeEach
@@ -111,6 +114,7 @@ class ReservationHttpIntegrationTest extends PostgreSQLIntegrationTest {
 		var request = HttpRequest.newBuilder()
 				.uri(URI.create(baseUrl() + "/api/v1/events/" + eventId + "/reservations"))
 				.header("Content-Type", "application/json")
+				.header("Authorization", bearerToken())
 				.POST(HttpRequest.BodyPublishers.ofString(body))
 				.build();
 		return httpClient.send(request, HttpResponse.BodyHandlers.ofString());
@@ -121,12 +125,20 @@ class ReservationHttpIntegrationTest extends PostgreSQLIntegrationTest {
 	}
 
 	private HttpResponse<String> get(URI uri) throws IOException, InterruptedException {
-		var request = HttpRequest.newBuilder().uri(uri).GET().build();
+		var request = HttpRequest.newBuilder()
+				.uri(uri)
+				.header("Authorization", bearerToken())
+				.GET()
+				.build();
 		return httpClient.send(request, HttpResponse.BodyHandlers.ofString());
 	}
 
 	private String baseUrl() {
 		return "http://localhost:" + port;
+	}
+
+	private String bearerToken() {
+		return "Bearer " + jwtService.issue(UUID.randomUUID()).accessToken();
 	}
 
 	private String reservationIdFrom(String responseBody) {

@@ -12,6 +12,7 @@ import java.util.concurrent.Executors;
 import java.util.concurrent.TimeUnit;
 import java.util.function.IntFunction;
 import com.yuri.eventreservation.database.PostgreSQLIntegrationTest;
+import com.yuri.eventreservation.auth.service.JwtService;
 import com.yuri.eventreservation.notification.repository.NotificationRepository;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -33,6 +34,8 @@ class ReservationConcurrencyIntegrationTest extends PostgreSQLIntegrationTest {
 	private JdbcClient jdbcClient;
 	@Autowired
 	private NotificationRepository notificationRepository;
+	@Autowired
+	private JwtService jwtService;
 	private final HttpClient httpClient = HttpClient.newHttpClient();
 
 	@BeforeEach
@@ -122,6 +125,7 @@ class ReservationConcurrencyIntegrationTest extends PostgreSQLIntegrationTest {
 		var request = HttpRequest.newBuilder()
 				.uri(URI.create(baseUrl() + "/api/v1/events/" + eventId + "/reservations"))
 				.header("Content-Type", "application/json")
+				.header("Authorization", "Bearer " + jwtService.issue(UUID.randomUUID()).accessToken())
 				.POST(HttpRequest.BodyPublishers.ofString(body))
 				.build();
 		return httpClient.send(request, HttpResponse.BodyHandlers.ofString());
