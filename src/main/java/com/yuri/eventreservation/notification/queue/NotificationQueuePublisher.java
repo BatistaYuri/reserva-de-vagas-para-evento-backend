@@ -1,4 +1,4 @@
-package com.yuri.eventreservation.notification.service;
+package com.yuri.eventreservation.notification.queue;
 import java.time.Duration;
 import java.util.UUID;
 import java.util.concurrent.TimeUnit;

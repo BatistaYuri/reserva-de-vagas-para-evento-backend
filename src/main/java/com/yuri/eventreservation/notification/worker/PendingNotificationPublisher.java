@@ -1,7 +1,8 @@
-package com.yuri.eventreservation.notification.service;
+package com.yuri.eventreservation.notification.worker;
 import java.util.List;
 import com.yuri.eventreservation.notification.model.Notification;
 import com.yuri.eventreservation.notification.model.NotificationStatus;
+import com.yuri.eventreservation.notification.queue.NotificationQueuePublisher;
 import com.yuri.eventreservation.notification.repository.NotificationRepository;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;

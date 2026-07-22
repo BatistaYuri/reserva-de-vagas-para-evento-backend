@@ -1,4 +1,4 @@
-package com.yuri.eventreservation.notification.service;
+package com.yuri.eventreservation.notification.sender;
 import com.yuri.eventreservation.notification.model.NotificationChannel;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
