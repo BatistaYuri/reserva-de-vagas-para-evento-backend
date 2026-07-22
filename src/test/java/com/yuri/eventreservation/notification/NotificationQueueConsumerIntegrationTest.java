@@ -13,6 +13,9 @@ import com.yuri.eventreservation.notification.repository.NotificationRepository;
 import com.yuri.eventreservation.notification.service.NotificationProcessingService;
 import com.yuri.eventreservation.reservation.dto.CreateReservationCommand;
 import com.yuri.eventreservation.reservation.service.ReservationService;
+import com.yuri.eventreservation.user.model.User;
+import com.yuri.eventreservation.user.repository.UserRepository;
+import java.time.Instant;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -33,12 +36,15 @@ class NotificationQueueConsumerIntegrationTest extends PostgreSQLIntegrationTest
 	private NotificationProcessingService processingService;
 	@Autowired
 	private JdbcClient jdbcClient;
+	@Autowired
+	private UserRepository userRepository;
 
 	@BeforeEach
 	@AfterEach
 	void cleanMutableState() {
 		jdbcClient.sql("DELETE FROM notifications").update();
 		jdbcClient.sql("DELETE FROM reservations").update();
+		jdbcClient.sql("DELETE FROM users").update();
 		jdbcClient.sql("UPDATE events SET reserved_count = 0").update();
 	}
 
@@ -82,7 +88,9 @@ class NotificationQueueConsumerIntegrationTest extends PostgreSQLIntegrationTest
 	}
 
 	private UUID createPendingNotification() {
-		reservationService.create(new CreateReservationCommand(EVENT_ID, "Maria Silva", "maria@example.com"));
+		User user = userRepository.saveAndFlush(new User(
+				"Maria Silva", "maria@example.com", "{noop}password", Instant.now()));
+		reservationService.create(new CreateReservationCommand(EVENT_ID, user.getId()));
 		return notificationRepository.findAll().get(0).getId();
 	}
 

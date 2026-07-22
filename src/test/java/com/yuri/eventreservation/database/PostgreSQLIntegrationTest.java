@@ -17,5 +17,8 @@ public abstract class PostgreSQLIntegrationTest {
 		registry.add("spring.datasource.password", POSTGRESQL::getPassword);
 		registry.add("notification.publisher-interval", () -> 3600000);
 		registry.add("spring.rabbitmq.listener.simple.auto-startup", () -> false);
+		registry.add("auth.jwt.issuer", () -> "https://event-reservation-api.test");
+		registry.add("auth.jwt.secret", () -> "MDEyMzQ1Njc4OTAxMjM0NTY3ODkwMTIzNDU2Nzg5MDE=");
+		registry.add("auth.jwt.access-token-ttl", () -> "PT8H");
 	}
 }

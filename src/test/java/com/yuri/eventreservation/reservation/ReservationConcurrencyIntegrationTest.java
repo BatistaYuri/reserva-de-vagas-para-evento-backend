@@ -4,7 +4,9 @@ import java.net.URI;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
+import java.time.Instant;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
 import java.util.UUID;
 import java.util.concurrent.CountDownLatch;
@@ -12,7 +14,10 @@ import java.util.concurrent.Executors;
 import java.util.concurrent.TimeUnit;
 import java.util.function.IntFunction;
 import com.yuri.eventreservation.database.PostgreSQLIntegrationTest;
+import com.yuri.eventreservation.auth.service.JwtService;
 import com.yuri.eventreservation.notification.repository.NotificationRepository;
+import com.yuri.eventreservation.user.model.User;
+import com.yuri.eventreservation.user.repository.UserRepository;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -33,6 +38,10 @@ class ReservationConcurrencyIntegrationTest extends PostgreSQLIntegrationTest {
 	private JdbcClient jdbcClient;
 	@Autowired
 	private NotificationRepository notificationRepository;
+	@Autowired
+	private JwtService jwtService;
+	@Autowired
+	private UserRepository userRepository;
 	private final HttpClient httpClient = HttpClient.newHttpClient();
 
 	@BeforeEach
@@ -40,6 +49,7 @@ class ReservationConcurrencyIntegrationTest extends PostgreSQLIntegrationTest {
 	void resetReservationsAndCapacity() {
 		jdbcClient.sql("DELETE FROM notifications").update();
 		jdbcClient.sql("DELETE FROM reservations").update();
+		jdbcClient.sql("DELETE FROM users").update();
 		jdbcClient.sql("UPDATE events SET reserved_count = 0").update();
 	}
 
@@ -74,9 +84,9 @@ class ReservationConcurrencyIntegrationTest extends PostgreSQLIntegrationTest {
 
 		assertExpectedResponses(statuses, 1);
 		assertConsistentEventState(CAPACITY_THREE_EVENT_ID, 1);
-		assertThat(participantReservationCount(
+		assertThat(userReservationCount(
 				CAPACITY_THREE_EVENT_ID,
-				"same-participant@example.com")).isEqualTo(1);
+				userRepository.findByEmail("same-participant@example.com").orElseThrow().getId())).isEqualTo(1);
 	}
 
 	private List<Integer> createConcurrently(
@@ -86,6 +96,12 @@ class ReservationConcurrencyIntegrationTest extends PostgreSQLIntegrationTest {
 		var ready = new CountDownLatch(requestCount);
 		var start = new CountDownLatch(1);
 		var executor = Executors.newFixedThreadPool(requestCount);
+		var usersByEmail = new HashMap<String, UUID>();
+		var userIds = new ArrayList<UUID>(requestCount);
+		for (int index = 0; index < requestCount; index++) {
+			String email = emailForRequest.apply(index);
+			userIds.add(usersByEmail.computeIfAbsent(email, this::persistUser));
+		}
 
 		try {
 			var futures = new ArrayList<java.util.concurrent.Future<Integer>>(requestCount);
@@ -96,7 +112,7 @@ class ReservationConcurrencyIntegrationTest extends PostgreSQLIntegrationTest {
 					if (!start.await(10, TimeUnit.SECONDS)) {
 						throw new IllegalStateException("Concurrent requests did not start in time");
 					}
-					return post(eventId, emailForRequest.apply(requestIndex)).statusCode();
+					return post(eventId, userIds.get(requestIndex)).statusCode();
 				}));
 			}
 
@@ -115,14 +131,11 @@ class ReservationConcurrencyIntegrationTest extends PostgreSQLIntegrationTest {
 		}
 	}
 
-	private HttpResponse<String> post(UUID eventId, String participantEmail) throws Exception {
-		String body = """
-				{"participantName":"Concurrent Participant","participantEmail":"%s"}
-				""".formatted(participantEmail);
+	private HttpResponse<String> post(UUID eventId, UUID userId) throws Exception {
 		var request = HttpRequest.newBuilder()
 				.uri(URI.create(baseUrl() + "/api/v1/events/" + eventId + "/reservations"))
-				.header("Content-Type", "application/json")
-				.POST(HttpRequest.BodyPublishers.ofString(body))
+				.header("Authorization", "Bearer " + jwtService.issue(userId).accessToken())
+				.POST(HttpRequest.BodyPublishers.noBody())
 				.build();
 		return httpClient.send(request, HttpResponse.BodyHandlers.ofString());
 	}
@@ -147,16 +160,21 @@ class ReservationConcurrencyIntegrationTest extends PostgreSQLIntegrationTest {
 				.single();
 	}
 
-	private int participantReservationCount(UUID eventId, String participantEmail) {
+	private int userReservationCount(UUID eventId, UUID userId) {
 		return jdbcClient.sql("""
 				SELECT COUNT(*)
 				FROM reservations
-				WHERE event_id = :eventId AND participant_email = :participantEmail
+				WHERE event_id = :eventId AND user_id = :userId
 				""")
 				.param("eventId", eventId)
-				.param("participantEmail", participantEmail)
+				.param("userId", userId)
 				.query(Integer.class)
 				.single();
+	}
+
+	private UUID persistUser(String email) {
+		return userRepository.saveAndFlush(new User(
+				"Concurrent Participant", email, "{noop}password", Instant.now())).getId();
 	}
 
 	private int reservedCount(UUID eventId) {

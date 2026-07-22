@@ -3,18 +3,17 @@ package com.yuri.eventreservation.reservation.controller;
 import java.util.UUID;
 
 import com.yuri.eventreservation.reservation.dto.CreateReservationCommand;
-import com.yuri.eventreservation.reservation.dto.CreateReservationRequest;
 import com.yuri.eventreservation.reservation.dto.ReservationResponse;
 import com.yuri.eventreservation.reservation.dto.ReservationResult;
 import com.yuri.eventreservation.reservation.service.ReservationService;
-import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.context.annotation.Profile;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
+import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
-import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
@@ -30,16 +29,19 @@ public class ReservationController {
 	}
 
 	@PostMapping("/events/{eventId}/reservations")
-	public ResponseEntity<ReservationResponse> create(@PathVariable UUID eventId, @Valid @RequestBody CreateReservationRequest request) {
+	public ResponseEntity<ReservationResponse> create(@PathVariable UUID eventId, @AuthenticationPrincipal Jwt jwt) {
 		ReservationResult result = reservationService.create(new CreateReservationCommand(
 				eventId,
-				request.participantName(),
-				request.participantEmail()));
+				userId(jwt)));
 		return ResponseEntity.status(HttpStatus.CREATED).body(ReservationResponse.from(result));
 	}
 
 	@GetMapping("/reservations/{reservationId}")
-	public ReservationResponse get(@PathVariable UUID reservationId) {
-		return ReservationResponse.from(reservationService.get(reservationId));
+	public ReservationResponse get(@PathVariable UUID reservationId, @AuthenticationPrincipal Jwt jwt) {
+		return ReservationResponse.from(reservationService.get(reservationId, userId(jwt)));
+	}
+
+	private UUID userId(Jwt jwt) {
+		return UUID.fromString(jwt.getSubject());
 	}
 }

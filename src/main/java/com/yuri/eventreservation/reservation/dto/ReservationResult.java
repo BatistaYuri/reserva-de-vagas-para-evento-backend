@@ -7,8 +7,6 @@ import com.yuri.eventreservation.reservation.model.ReservationStatus;
 public record ReservationResult(
 		UUID id,
 		UUID eventId,
-		String participantName,
-		String participantEmail,
 		ReservationStatus status,
 		Instant createdAt) {
 
@@ -16,8 +14,6 @@ public record ReservationResult(
 		return new ReservationResult(
 				reservation.getId(),
 				reservation.getEventId(),
-				reservation.getParticipantName(),
-				reservation.getParticipantEmail(),
 				reservation.getStatus(),
 				reservation.getCreatedAt()
 		);

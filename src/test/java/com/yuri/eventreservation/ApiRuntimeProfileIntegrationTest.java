@@ -2,6 +2,7 @@ package com.yuri.eventreservation;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import com.yuri.eventreservation.auth.controller.AuthController;
 import com.yuri.eventreservation.database.PostgreSQLIntegrationTest;
 import com.yuri.eventreservation.event.controller.EventController;
 import com.yuri.eventreservation.health.controller.HealthController;
@@ -14,6 +15,7 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.context.ApplicationContext;
+import org.springframework.security.web.FilterChainProxy;
 
 @SpringBootTest(properties = "spring.profiles.active=api")
 class ApiRuntimeProfileIntegrationTest extends PostgreSQLIntegrationTest {
@@ -23,9 +25,11 @@ class ApiRuntimeProfileIntegrationTest extends PostgreSQLIntegrationTest {
 
 	@Test
 	void startsApiWithoutWorkerComponents() {
+		assertThat(applicationContext.getBeansOfType(AuthController.class)).hasSize(1);
 		assertThat(applicationContext.getBeansOfType(EventController.class)).hasSize(1);
 		assertThat(applicationContext.getBeansOfType(HealthController.class)).hasSize(1);
 		assertThat(applicationContext.getBeansOfType(ReservationController.class)).hasSize(1);
+		assertThat(applicationContext.getBeansOfType(FilterChainProxy.class)).hasSize(1);
 		assertThat(applicationContext.getBeansOfType(NotificationQueuePublisher.class)).isEmpty();
 		assertThat(applicationContext.getBeansOfType(PendingNotificationPublisher.class)).isEmpty();
 		assertThat(applicationContext.getBeansOfType(NotificationQueueConsumer.class)).isEmpty();

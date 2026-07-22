@@ -39,6 +39,9 @@ services:
       RABBITMQ_HOST: rabbitmq
       RABBITMQ_USERNAME: event_reservation
       RABBITMQ_PASSWORD: event_reservation
+      JWT_ISSUER: ${JWT_ISSUER:-https://event-reservation-api.local}
+      JWT_SECRET: ${JWT_SECRET:?JWT_SECRET must be set in .env}
+      JWT_ACCESS_TOKEN_TTL: ${JWT_ACCESS_TOKEN_TTL:-PT8H}
     ports:
       - "8080:8080"
     depends_on:

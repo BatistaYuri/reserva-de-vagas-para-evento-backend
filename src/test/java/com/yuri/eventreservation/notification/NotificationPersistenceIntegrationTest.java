@@ -10,6 +10,8 @@ import com.yuri.eventreservation.notification.model.NotificationStatus;
 import com.yuri.eventreservation.notification.repository.NotificationRepository;
 import com.yuri.eventreservation.reservation.model.Reservation;
 import com.yuri.eventreservation.reservation.repository.ReservationRepository;
+import com.yuri.eventreservation.user.model.User;
+import com.yuri.eventreservation.user.repository.UserRepository;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -29,12 +31,15 @@ class NotificationPersistenceIntegrationTest extends PostgreSQLIntegrationTest {
 	private ReservationRepository reservationRepository;
 	@Autowired
 	private JdbcClient jdbcClient;
+	@Autowired
+	private UserRepository userRepository;
 
 	@BeforeEach
 	@AfterEach
 	void cleanMutableState() {
 		jdbcClient.sql("DELETE FROM notifications").update();
 		jdbcClient.sql("DELETE FROM reservations").update();
+		jdbcClient.sql("DELETE FROM users").update();
 		jdbcClient.sql("UPDATE events SET reserved_count = 0").update();
 	}
 
@@ -44,12 +49,12 @@ class NotificationPersistenceIntegrationTest extends PostgreSQLIntegrationTest {
 		Instant createdAt = Instant.parse("2026-07-22T12:00:00Z");
 		String payload = """
 				{"reservationId":"%s","participantName":"%s"}
-				""".formatted(reservation.getId(), reservation.getParticipantName()).strip();
+				""".formatted(reservation.getId(), "Notification Participant").strip();
 
 		Notification saved = notificationRepository.saveAndFlush(new Notification(
 				reservation.getId(),
 				NotificationChannel.EMAIL,
-				reservation.getParticipantEmail(),
+				"notification@example.com",
 				"RESERVATION_CONFIRMED",
 				payload,
 				createdAt));
@@ -84,10 +89,11 @@ class NotificationPersistenceIntegrationTest extends PostgreSQLIntegrationTest {
 	}
 
 	private Reservation persistReservation(String email) {
+		User user = userRepository.saveAndFlush(new User(
+				"Notification Participant", email, "{noop}password", Instant.now()));
 		return reservationRepository.saveAndFlush(new Reservation(
 				EVENT_ID,
-				"Notification Participant",
-				email,
+				user.getId(),
 				Instant.now()));
 	}
 

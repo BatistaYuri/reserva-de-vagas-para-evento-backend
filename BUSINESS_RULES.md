@@ -22,16 +22,36 @@ This document describes only the behavior currently implemented in the backend.
 - Looking up a missing event returns `404 Not Found`.
 - There are no endpoints for creating, updating, or deleting events.
 
+## Users and authentication
+
+### Registration
+
+- `POST /api/v1/auth/register` is public.
+- Name, e-mail, and password are required. Name is limited to 150 characters, e-mail to 320 characters, and password to 8–64 characters.
+- Names and e-mails are trimmed; e-mails are normalized to lowercase.
+- E-mail is unique. Registering an existing normalized e-mail returns `409 Conflict`.
+- Passwords are persisted only as PBKDF2 hashes.
+- Successful registration returns `201 Created` with ID, name, normalized e-mail, and creation instant. It does not return a password, hash, or token.
+- Registration does not authenticate automatically; the client must call the login endpoint.
+
+### Login and access token
+
+- `POST /api/v1/auth/login` is public and accepts e-mail and password.
+- Invalid credentials return `401 Unauthorized` without revealing whether the e-mail exists.
+- Successful login returns an HS256 JWT access token with token type `Bearer` and lifetime in seconds.
+- The JWT `sub` claim contains the user's UUID. Its signature, issuer, expiration, and subject format are validated on protected requests.
+- Authentication is stateless; the server does not maintain an authenticated HTTP session.
+- Access tokens currently expire after eight hours by default.
+- Refresh tokens, logout-based revocation, token deny-lists, roles, and permissions are not implemented.
+
 ## Reservations
 
-### Required data and normalization
+### Authenticated user
 
-- A reservation request contains `participantName` and `participantEmail`.
-- Both fields are required and must contain non-whitespace text after trimming.
-- Participant names have a maximum length of 150 characters.
-- Participant e-mail addresses must have a valid Bean Validation e-mail format and a maximum length of 320 characters.
-- The request DTO trims the name and e-mail.
-- The reservation model trims the name again and stores the e-mail in lowercase using locale-independent normalization.
+- Reservation endpoints require a valid JWT whose subject is a user UUID.
+- A reservation creation request has no body; the client cannot choose a user ID, participant name, or participant e-mail.
+- The reservation stores the authenticated user ID and does not duplicate the user's name or e-mail.
+- The user's current name and normalized e-mail are copied only to the confirmation notification at reservation creation time.
 - Event and reservation route identifiers must be valid UUIDs.
 
 ### Creation
@@ -45,15 +65,15 @@ This document describes only the behavior currently implemented in the backend.
 - A full event returns `409 Conflict`.
 - Invalid request data returns `400 Bad Request`.
 
-### Participant uniqueness and repeated requests
+### User uniqueness and repeated requests
 
-- The same normalized participant e-mail may have at most one reservation per event.
-- The same e-mail may reserve different events.
-- E-mail comparison is effectively case-insensitive for reservations created through the application because e-mail is normalized to lowercase before persistence.
-- A duplicate reservation for the same event and normalized e-mail returns `409 Conflict`.
+- The same user may have at most one reservation per event.
+- The same user may reserve different events.
+- Different users may reserve the same event while capacity remains available.
+- A duplicate reservation for the same event and user returns `409 Conflict`.
 - A duplicate attempt does not permanently consume another spot because the capacity update and reservation insert share one transaction and roll back together.
 - The current API does not accept or persist an `Idempotency-Key`.
-- Repeating a successful request for the same event and participant is rejected as a duplicate; it does not return the original reservation as an idempotent success response.
+- Repeating a successful request for the same event and user is rejected as a duplicate; it does not return the original reservation as an idempotent success response.
 
 ### Transactional consistency
 
@@ -65,7 +85,8 @@ This document describes only the behavior currently implemented in the backend.
 ### Query
 
 - Reservations can be queried by their UUID.
-- A reservation response contains its ID, event ID, participant name, participant e-mail, status, and creation instant.
+- A reservation response contains its ID, event ID, status, and creation instant.
+- A reservation can be queried only by its owner; an existing reservation belonging to another user returns `404 Not Found`.
 - Looking up a missing reservation returns `404 Not Found`.
 - There is no endpoint to list reservations.
 - There is no cancellation, waiting list, temporary hold, expiration, or spot-release flow.
@@ -122,17 +143,17 @@ PENDING or RETRY -> PROCESSING -> SENT
 - Successful reservation creation: `201 Created`.
 - Bean Validation failures and malformed route parameters: `400 Bad Request`.
 - Missing event or reservation: `404 Not Found`.
-- Full event or duplicate participant reservation: `409 Conflict`.
+- Full event or duplicate user reservation: `409 Conflict`.
 - The current application relies on Spring's default error representation and `@ResponseStatus` exceptions.
-- There is no authentication or authorization in the current API.
+- Registration, login, health, and event catalog routes are public; reservation routes require JWT authentication.
 
 ## Out of scope in the current implementation
 
 - Administrative event management.
-- Participant accounts, authentication, or authorization.
 - Explicit HTTP idempotency keys and replaying the original successful response.
 - Reservation cancellation, temporary holds, Redis TTLs, and waiting lists.
 - Real e-mail or WhatsApp delivery.
 - Automatic notification retries, backoff, dead-letter handling, and stale-lock recovery.
 - A global structured error contract such as Problem Details.
 - Rate limiting, caching, and multi-region coordination.
+- Refresh tokens and access-token revocation.
