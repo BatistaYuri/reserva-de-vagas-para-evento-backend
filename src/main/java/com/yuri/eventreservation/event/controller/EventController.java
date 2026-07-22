@@ -1,6 +1,7 @@
 package com.yuri.eventreservation.event.controller;
 import java.util.List;
 import java.util.UUID;
+import com.yuri.eventreservation.event.dto.EventListItemResponse;
 import com.yuri.eventreservation.event.dto.EventResponse;
 import com.yuri.eventreservation.event.service.EventService;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -21,8 +22,8 @@ public class EventController {
 	}
 
 	@GetMapping
-	public List<EventResponse> listEvents() {
-		return eventService.listEvents().stream().map(EventResponse::from).toList();
+	public List<EventListItemResponse> listEvents() {
+		return eventService.listEvents().stream().map(EventListItemResponse::from).toList();
 	}
 
 	@GetMapping("/{eventId}")
