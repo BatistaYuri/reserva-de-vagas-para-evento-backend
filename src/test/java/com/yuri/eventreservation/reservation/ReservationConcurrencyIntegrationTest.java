@@ -1,0 +1,175 @@
+package com.yuri.eventreservation.reservation;
+import static org.assertj.core.api.Assertions.assertThat;
+import java.net.URI;
+import java.net.http.HttpClient;
+import java.net.http.HttpRequest;
+import java.net.http.HttpResponse;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.UUID;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.Executors;
+import java.util.concurrent.TimeUnit;
+import java.util.function.IntFunction;
+import com.yuri.eventreservation.database.PostgreSQLIntegrationTest;
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.test.web.server.LocalServerPort;
+import org.springframework.jdbc.core.simple.JdbcClient;
+
+@SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
+class ReservationConcurrencyIntegrationTest extends PostgreSQLIntegrationTest {
+
+	private static final UUID CAPACITY_ONE_EVENT_ID = UUID.fromString("00000000-0000-0000-0000-000000000003");
+	private static final UUID CAPACITY_THREE_EVENT_ID = UUID.fromString("00000000-0000-0000-0000-000000000001");
+
+	@LocalServerPort
+	private int port;
+	@Autowired
+	private JdbcClient jdbcClient;
+	private final HttpClient httpClient = HttpClient.newHttpClient();
+
+	@BeforeEach
+	@AfterEach
+	void resetReservationsAndCapacity() {
+		jdbcClient.sql("DELETE FROM reservations").update();
+		jdbcClient.sql("UPDATE events SET reserved_count = 0").update();
+	}
+
+	@Test
+	void confirmsExactlyOneReservationForCapacityOne() throws Exception {
+		var statuses = createConcurrently(
+				CAPACITY_ONE_EVENT_ID,
+				8,
+				index -> "participant-" + index + "@example.com");
+
+		assertExpectedResponses(statuses, 1);
+		assertConsistentEventState(CAPACITY_ONE_EVENT_ID, 1);
+	}
+
+	@Test
+	void confirmsExactlyThreeReservationsForCapacityThree() throws Exception {
+		var statuses = createConcurrently(
+				CAPACITY_THREE_EVENT_ID,
+				12,
+				index -> "participant-" + index + "@example.com");
+
+		assertExpectedResponses(statuses, 3);
+		assertConsistentEventState(CAPACITY_THREE_EVENT_ID, 3);
+	}
+
+	@Test
+	void confirmsConcurrentParticipantAtMostOnce() throws Exception {
+		var statuses = createConcurrently(
+				CAPACITY_THREE_EVENT_ID,
+				8,
+				index -> "same-participant@example.com");
+
+		assertExpectedResponses(statuses, 1);
+		assertConsistentEventState(CAPACITY_THREE_EVENT_ID, 1);
+		assertThat(participantReservationCount(
+				CAPACITY_THREE_EVENT_ID,
+				"same-participant@example.com")).isEqualTo(1);
+	}
+
+	private List<Integer> createConcurrently(
+			UUID eventId,
+			int requestCount,
+			IntFunction<String> emailForRequest) throws Exception {
+		var ready = new CountDownLatch(requestCount);
+		var start = new CountDownLatch(1);
+		var executor = Executors.newFixedThreadPool(requestCount);
+
+		try {
+			var futures = new ArrayList<java.util.concurrent.Future<Integer>>(requestCount);
+			for (int index = 0; index < requestCount; index++) {
+				int requestIndex = index;
+				futures.add(executor.submit(() -> {
+					ready.countDown();
+					if (!start.await(10, TimeUnit.SECONDS)) {
+						throw new IllegalStateException("Concurrent requests did not start in time");
+					}
+					return post(eventId, emailForRequest.apply(requestIndex)).statusCode();
+				}));
+			}
+
+			assertThat(ready.await(10, TimeUnit.SECONDS)).isTrue();
+			start.countDown();
+
+			var statuses = new ArrayList<Integer>(requestCount);
+			for (var future : futures) {
+				statuses.add(future.get(15, TimeUnit.SECONDS));
+			}
+			return statuses;
+		}
+		finally {
+			start.countDown();
+			executor.shutdownNow();
+		}
+	}
+
+	private HttpResponse<String> post(UUID eventId, String participantEmail) throws Exception {
+		String body = """
+				{"participantName":"Concurrent Participant","participantEmail":"%s"}
+				""".formatted(participantEmail);
+		var request = HttpRequest.newBuilder()
+				.uri(URI.create(baseUrl() + "/api/v1/events/" + eventId + "/reservations"))
+				.header("Content-Type", "application/json")
+				.POST(HttpRequest.BodyPublishers.ofString(body))
+				.build();
+		return httpClient.send(request, HttpResponse.BodyHandlers.ofString());
+	}
+
+	private void assertExpectedResponses(List<Integer> statuses, int expectedCreated) {
+		assertThat(statuses).allMatch(status -> status == 201 || status == 409);
+		assertThat(statuses).doesNotContain(500);
+		assertThat(statuses.stream().filter(status -> status == 201)).hasSize(expectedCreated);
+	}
+
+	private void assertConsistentEventState(UUID eventId, int expectedReservations) {
+		assertThat(reservationCount(eventId)).isEqualTo(expectedReservations);
+		assertThat(reservedCount(eventId)).isEqualTo(expectedReservations);
+		assertThat(reservedCount(eventId)).isLessThanOrEqualTo(capacity(eventId));
+	}
+
+	private int reservationCount(UUID eventId) {
+		return jdbcClient.sql("SELECT COUNT(*) FROM reservations WHERE event_id = :eventId")
+				.param("eventId", eventId)
+				.query(Integer.class)
+				.single();
+	}
+
+	private int participantReservationCount(UUID eventId, String participantEmail) {
+		return jdbcClient.sql("""
+				SELECT COUNT(*)
+				FROM reservations
+				WHERE event_id = :eventId AND participant_email = :participantEmail
+				""")
+				.param("eventId", eventId)
+				.param("participantEmail", participantEmail)
+				.query(Integer.class)
+				.single();
+	}
+
+	private int reservedCount(UUID eventId) {
+		return eventValue(eventId, "reserved_count");
+	}
+
+	private int capacity(UUID eventId) {
+		return eventValue(eventId, "capacity");
+	}
+
+	private int eventValue(UUID eventId, String column) {
+		return jdbcClient.sql("SELECT " + column + " FROM events WHERE id = :eventId")
+				.param("eventId", eventId)
+				.query(Integer.class)
+				.single();
+	}
+
+	private String baseUrl() {
+		return "http://localhost:" + port;
+	}
+}
