@@ -1,0 +1,43 @@
+package com.yuri.eventreservation.reservation.controller;
+
+import java.util.UUID;
+
+import com.yuri.eventreservation.reservation.dto.CreateReservationCommand;
+import com.yuri.eventreservation.reservation.dto.CreateReservationRequest;
+import com.yuri.eventreservation.reservation.dto.ReservationResponse;
+import com.yuri.eventreservation.reservation.dto.ReservationResult;
+import com.yuri.eventreservation.reservation.service.ReservationService;
+import jakarta.validation.Valid;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RestController;
+
+@RestController
+@RequestMapping("/api/v1")
+public class ReservationController {
+
+	private final ReservationService reservationService;
+
+	public ReservationController(ReservationService reservationService) {
+		this.reservationService = reservationService;
+	}
+
+	@PostMapping("/events/{eventId}/reservations")
+	public ResponseEntity<ReservationResponse> create(@PathVariable UUID eventId, @Valid @RequestBody CreateReservationRequest request) {
+		ReservationResult result = reservationService.create(new CreateReservationCommand(
+				eventId,
+				request.participantName(),
+				request.participantEmail()));
+		return ResponseEntity.status(HttpStatus.CREATED).body(ReservationResponse.from(result));
+	}
+
+	@GetMapping("/reservations/{reservationId}")
+	public ReservationResponse get(@PathVariable UUID reservationId) {
+		return ReservationResponse.from(reservationService.get(reservationId));
+	}
+}

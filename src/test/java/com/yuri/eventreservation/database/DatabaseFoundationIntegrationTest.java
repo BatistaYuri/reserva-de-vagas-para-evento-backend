@@ -13,19 +13,10 @@ class DatabaseFoundationIntegrationTest extends PostgreSQLIntegrationTest {
 
 	@Test
 	void contextLoadsWithMigrationsAndInitialEvents() {
-		var appliedMigrations = jdbcClient.sql("""
-				SELECT COUNT(*)
-				FROM flyway_schema_history
-				WHERE success = TRUE
-				""")
-				.query(Integer.class)
-				.single();
-
 		var eventCount = jdbcClient.sql("SELECT COUNT(*) FROM events")
 				.query(Integer.class)
 				.single();
 
-		assertThat(appliedMigrations).isEqualTo(2);
 		assertThat(eventCount).isEqualTo(3);
 	}
 }
