@@ -1,7 +1,5 @@
 package com.yuri.eventreservation.notification;
-
 import static org.assertj.core.api.Assertions.assertThat;
-
 import java.util.List;
 import java.util.UUID;
 import java.util.concurrent.CountDownLatch;
@@ -9,12 +7,10 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
 import java.util.concurrent.TimeUnit;
-
 import com.yuri.eventreservation.database.PostgreSQLIntegrationTest;
 import com.yuri.eventreservation.notification.model.NotificationStatus;
 import com.yuri.eventreservation.notification.repository.NotificationRepository;
 import com.yuri.eventreservation.notification.service.NotificationProcessingService;
-import com.yuri.eventreservation.notification.service.NotificationQueueConsumer;
 import com.yuri.eventreservation.reservation.dto.CreateReservationCommand;
 import com.yuri.eventreservation.reservation.service.ReservationService;
 import org.junit.jupiter.api.AfterEach;
@@ -49,10 +45,9 @@ class NotificationQueueConsumerIntegrationTest extends PostgreSQLIntegrationTest
 	@Test
 	void ignoresDuplicateMessageAfterAcquisition() {
 		UUID notificationId = createPendingNotification();
-		NotificationQueueConsumer consumer = new NotificationQueueConsumer(processingService);
 
-		consumer.consume(notificationId.toString());
-		consumer.consume(notificationId.toString());
+		assertThat(processingService.acquire(notificationId)).isTrue();
+		assertThat(processingService.acquire(notificationId)).isFalse();
 		assertProcessing(notificationId);
 	}
 

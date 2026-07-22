@@ -17,4 +17,18 @@ public class NotificationProcessingService {
 	public boolean acquire(UUID notificationId) {
 		return notificationRepository.acquireForProcessing(notificationId) == 1;
 	}
+
+	@Transactional
+	public void markSent(UUID notificationId) {
+		if (notificationRepository.markSent(notificationId) != 1) {
+			throw new IllegalStateException("Notification is not processing");
+		}
+	}
+
+	@Transactional
+	public void markFailed(UUID notificationId, String error) {
+		if (notificationRepository.markFailed(notificationId, error) != 1) {
+			throw new IllegalStateException("Notification is not processing");
+		}
+	}
 }

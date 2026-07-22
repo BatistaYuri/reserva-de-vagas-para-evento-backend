@@ -22,7 +22,5 @@ server:
   port: ${SERVER_PORT:8080}
 
 notification:
-  publisher-enabled: ${NOTIFICATION_PUBLISHER_ENABLED:true}
-  consumer-enabled: ${NOTIFICATION_CONSUMER_ENABLED:true}
   publisher-interval: ${NOTIFICATION_PUBLISHER_INTERVAL:5000}
   publisher-batch-size: ${NOTIFICATION_PUBLISHER_BATCH_SIZE:100}

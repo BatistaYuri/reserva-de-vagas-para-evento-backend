@@ -1,11 +1,9 @@
 package com.yuri.eventreservation.notification.service;
 import org.springframework.beans.factory.annotation.Value;
-import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
 
 @Component
-@ConditionalOnProperty(name = "notification.publisher-enabled", havingValue = "true", matchIfMissing = true)
 class PendingNotificationPublisherScheduler {
 
 	private final PendingNotificationPublisher publisher;
@@ -16,7 +14,9 @@ class PendingNotificationPublisherScheduler {
 		this.batchSize = batchSize;
 	}
 
-	@Scheduled(initialDelay = 5000, fixedDelayString = "${notification.publisher-interval:5000}")
+	@Scheduled(
+			initialDelayString = "${notification.publisher-interval:5000}",
+			fixedDelayString = "${notification.publisher-interval:5000}")
 	void publishPendingNotifications() {
 		publisher.publishBatch(batchSize);
 	}
