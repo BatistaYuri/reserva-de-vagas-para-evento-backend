@@ -4,8 +4,10 @@ import java.util.UUID;
 import com.yuri.eventreservation.notification.model.Notification;
 import com.yuri.eventreservation.notification.repository.NotificationRepository;
 import org.springframework.stereotype.Service;
+import org.springframework.context.annotation.Profile;
 
 @Service
+@Profile("worker | default")
 public class NotificationDeliveryService {
 
 	private final NotificationRepository notificationRepository;
