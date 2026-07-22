@@ -12,6 +12,7 @@ import java.util.concurrent.Executors;
 import java.util.concurrent.TimeUnit;
 import java.util.function.IntFunction;
 import com.yuri.eventreservation.database.PostgreSQLIntegrationTest;
+import com.yuri.eventreservation.notification.repository.NotificationRepository;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -30,11 +31,14 @@ class ReservationConcurrencyIntegrationTest extends PostgreSQLIntegrationTest {
 	private int port;
 	@Autowired
 	private JdbcClient jdbcClient;
+	@Autowired
+	private NotificationRepository notificationRepository;
 	private final HttpClient httpClient = HttpClient.newHttpClient();
 
 	@BeforeEach
 	@AfterEach
 	void resetReservationsAndCapacity() {
+		jdbcClient.sql("DELETE FROM notifications").update();
 		jdbcClient.sql("DELETE FROM reservations").update();
 		jdbcClient.sql("UPDATE events SET reserved_count = 0").update();
 	}
@@ -131,6 +135,7 @@ class ReservationConcurrencyIntegrationTest extends PostgreSQLIntegrationTest {
 
 	private void assertConsistentEventState(UUID eventId, int expectedReservations) {
 		assertThat(reservationCount(eventId)).isEqualTo(expectedReservations);
+		assertThat(notificationRepository.count()).isEqualTo(expectedReservations);
 		assertThat(reservedCount(eventId)).isEqualTo(expectedReservations);
 		assertThat(reservedCount(eventId)).isLessThanOrEqualTo(capacity(eventId));
 	}
