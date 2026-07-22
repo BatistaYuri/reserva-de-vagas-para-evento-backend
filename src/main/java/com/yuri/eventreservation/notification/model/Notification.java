@@ -42,6 +42,15 @@ public class Notification {
 	@Column(name = "created_at", nullable = false)
 	private Instant createdAt;
 
+	@Column(name = "locked_at")
+	private Instant lockedAt;
+
+	@Column(name = "sent_at")
+	private Instant sentAt;
+
+	@Column(name = "last_error")
+	private String lastError;
+
 	protected Notification() {
 	}
 
@@ -92,5 +101,17 @@ public class Notification {
 
 	public Instant getCreatedAt() {
 		return createdAt;
+	}
+
+	public Instant getLockedAt() {
+		return lockedAt;
+	}
+
+	public Instant getSentAt() {
+		return sentAt;
+	}
+
+	public String getLastError() {
+		return lastError;
 	}
 }

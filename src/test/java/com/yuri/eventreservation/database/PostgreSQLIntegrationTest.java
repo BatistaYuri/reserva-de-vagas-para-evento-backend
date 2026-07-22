@@ -16,5 +16,6 @@ public abstract class PostgreSQLIntegrationTest {
 		registry.add("spring.datasource.username", POSTGRESQL::getUsername);
 		registry.add("spring.datasource.password", POSTGRESQL::getPassword);
 		registry.add("notification.publisher-enabled", () -> false);
+		registry.add("notification.consumer-enabled", () -> false);
 	}
 }
