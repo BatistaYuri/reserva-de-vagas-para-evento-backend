@@ -25,7 +25,7 @@ class EventQueryIntegrationTest extends PostgreSQLIntegrationTest {
 
 		assertThat(events).hasSize(3);
 		assertThat(events)
-				.extracting(event -> event.getId())
+				.extracting(event -> event.id())
 				.containsExactly(
 						FIRST_EVENT_ID,
 						UUID.fromString("00000000-0000-0000-0000-000000000002"),

@@ -23,7 +23,7 @@ public class EventController {
 
 	@GetMapping
 	public List<EventListItemResponse> listEvents() {
-		return eventService.listEvents().stream().map(EventListItemResponse::from).toList();
+		return eventService.listEvents();
 	}
 
 	@GetMapping("/{eventId}")

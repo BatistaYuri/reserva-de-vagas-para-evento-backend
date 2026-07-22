@@ -1,6 +1,9 @@
 package com.yuri.eventreservation.event.cache;
 
 import java.util.Set;
+import java.util.ArrayList;
+import java.util.UUID;
+import com.yuri.eventreservation.event.dto.EventListItemResponse;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.cache.CacheManager;
 import org.springframework.cache.annotation.CachingConfigurer;
@@ -15,6 +18,7 @@ import org.springframework.data.redis.connection.RedisConnectionFactory;
 import org.springframework.data.redis.serializer.GenericJacksonJsonRedisSerializer;
 import org.springframework.data.redis.serializer.RedisSerializationContext;
 import org.springframework.data.redis.serializer.StringRedisSerializer;
+import tools.jackson.databind.jsontype.BasicPolymorphicTypeValidator;
 
 @Configuration(proxyBeanMethods = false)
 @EnableCaching
@@ -28,7 +32,15 @@ class EventCatalogCacheConfiguration implements CachingConfigurer {
 	CacheManager redisCacheManager(
 			RedisConnectionFactory connectionFactory,
 			EventCatalogCacheProperties properties) {
-		var valueSerializer = GenericJacksonJsonRedisSerializer.builder().build();
+		var typeValidator = BasicPolymorphicTypeValidator.builder()
+				.allowIfSubType(ArrayList.class)
+				.allowIfSubType(EventListItemResponse.class)
+				.allowIfSubType(UUID.class)
+				.allowIfSubType("java.time.")
+				.build();
+		var valueSerializer = GenericJacksonJsonRedisSerializer.builder()
+				.enableDefaultTyping(typeValidator)
+				.build();
 		var cacheConfiguration = RedisCacheConfiguration.defaultCacheConfig()
 				.entryTtl(properties.ttl())
 				.disableCachingNullValues()
