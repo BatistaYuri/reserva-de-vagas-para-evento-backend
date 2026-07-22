@@ -1,6 +1,7 @@
 package com.yuri.eventreservation.reservation;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import java.time.Instant;
 import java.util.UUID;
 import com.yuri.eventreservation.database.PostgreSQLIntegrationTest;
 import com.yuri.eventreservation.event.exception.EventNotFoundException;
@@ -8,9 +9,11 @@ import com.yuri.eventreservation.notification.repository.NotificationRepository;
 import com.yuri.eventreservation.reservation.dto.CreateReservationCommand;
 import com.yuri.eventreservation.reservation.dto.ReservationResult;
 import com.yuri.eventreservation.reservation.exception.EventFullException;
-import com.yuri.eventreservation.reservation.exception.ParticipantAlreadyReservedException;
+import com.yuri.eventreservation.reservation.exception.UserAlreadyReservedException;
 import com.yuri.eventreservation.reservation.model.ReservationStatus;
 import com.yuri.eventreservation.reservation.service.ReservationService;
+import com.yuri.eventreservation.user.model.User;
+import com.yuri.eventreservation.user.repository.UserRepository;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -30,42 +33,46 @@ class ReservationServiceIntegrationTest extends PostgreSQLIntegrationTest {
 	private NotificationRepository notificationRepository;
 	@Autowired
 	private JdbcClient jdbcClient;
+	@Autowired
+	private UserRepository userRepository;
 
 	@BeforeEach
 	@AfterEach
 	void resetReservationsAndCapacity() {
 		jdbcClient.sql("DELETE FROM notifications").update();
 		jdbcClient.sql("DELETE FROM reservations").update();
+		jdbcClient.sql("DELETE FROM users").update();
 		jdbcClient.sql("UPDATE events SET reserved_count = 0").update();
 	}
 
 	@Test
 	void createsReservationAndIncrementsCapacityAtomically() {
-		ReservationResult result = reservationService.create(command(
-				AVAILABLE_EVENT_ID, "  Maria Silva  ", "  MARIA@EXAMPLE.COM  "));
+		User user = persistUser("Maria Silva", "maria@example.com");
+		ReservationResult result = reservationService.create(command(AVAILABLE_EVENT_ID, user.getId()));
 
 		assertThat(result.id()).isNotNull();
-		assertThat(result.participantName()).isEqualTo("Maria Silva");
-		assertThat(result.participantEmail()).isEqualTo("maria@example.com");
 		assertThat(result.status()).isEqualTo(ReservationStatus.CONFIRMED);
-		ReservationResult persisted = reservationService.get(result.id());
+		ReservationResult persisted = reservationService.get(result.id(), user.getId());
 		assertThat(persisted.id()).isEqualTo(result.id());
 		assertThat(persisted.eventId()).isEqualTo(result.eventId());
-		assertThat(persisted.participantEmail()).isEqualTo(result.participantEmail());
 		assertThat(persisted.status()).isEqualTo(result.status());
 		assertThat(reservedCount(AVAILABLE_EVENT_ID)).isEqualTo(1);
 		assertThat(reservationCount(AVAILABLE_EVENT_ID)).isEqualTo(1);
 		assertThat(notificationRepository.count()).isEqualTo(1);
+		assertThat(notificationRepository.findAll().get(0)).satisfies(notification -> {
+			assertThat(notification.getDestination()).isEqualTo("maria@example.com");
+			assertThat(notification.getPayload()).contains("\"participantName\": \"Maria Silva\"");
+		});
 	}
 
 	@Test
 	void rejectsFullEventWithoutCreatingReservation() {
+		User user = persistUser("Maria Silva", "maria@example.com");
 		jdbcClient.sql("UPDATE events SET reserved_count = capacity WHERE id = :eventId")
 				.param("eventId", FULL_EVENT_ID)
 				.update();
 
-		assertThatThrownBy(() -> reservationService.create(command(
-				FULL_EVENT_ID, "Maria Silva", "maria@example.com")))
+		assertThatThrownBy(() -> reservationService.create(command(FULL_EVENT_ID, user.getId())))
 				.isInstanceOf(EventFullException.class);
 
 		assertThat(reservedCount(FULL_EVENT_ID)).isEqualTo(1);
@@ -74,13 +81,12 @@ class ReservationServiceIntegrationTest extends PostgreSQLIntegrationTest {
 	}
 
 	@Test
-	void rejectsDuplicateParticipantAndRollsBackCapacityIncrement() {
-		reservationService.create(command(
-				AVAILABLE_EVENT_ID, "Maria Silva", "maria@example.com"));
+	void rejectsDuplicateUserAndRollsBackCapacityIncrement() {
+		User user = persistUser("Maria Silva", "maria@example.com");
+		reservationService.create(command(AVAILABLE_EVENT_ID, user.getId()));
 
-		assertThatThrownBy(() -> reservationService.create(command(
-				AVAILABLE_EVENT_ID, "Maria Souza", "  MARIA@EXAMPLE.COM ")))
-				.isInstanceOf(ParticipantAlreadyReservedException.class);
+		assertThatThrownBy(() -> reservationService.create(command(AVAILABLE_EVENT_ID, user.getId())))
+				.isInstanceOf(UserAlreadyReservedException.class);
 
 		assertThat(reservedCount(AVAILABLE_EVENT_ID)).isEqualTo(1);
 		assertThat(reservationCount(AVAILABLE_EVENT_ID)).isEqualTo(1);
@@ -89,17 +95,31 @@ class ReservationServiceIntegrationTest extends PostgreSQLIntegrationTest {
 
 	@Test
 	void rejectsUnknownEventWithoutCreatingReservation() {
+		User user = persistUser("Maria Silva", "maria@example.com");
 		UUID unknownEventId = UUID.fromString("00000000-0000-0000-0000-000000000099");
 
-		assertThatThrownBy(() -> reservationService.create(command(
-				unknownEventId, "Maria Silva", "maria@example.com")))
+		assertThatThrownBy(() -> reservationService.create(command(unknownEventId, user.getId())))
 				.isInstanceOf(EventNotFoundException.class);
 
 		assertThat(reservationCount(unknownEventId)).isZero();
 	}
 
-	private CreateReservationCommand command(UUID eventId, String name, String email) {
-		return new CreateReservationCommand(eventId, name, email);
+	@Test
+	void hidesReservationOwnedByAnotherUser() {
+		User owner = persistUser("Maria Silva", "maria@example.com");
+		User stranger = persistUser("Joao Silva", "joao@example.com");
+		ReservationResult reservation = reservationService.create(command(AVAILABLE_EVENT_ID, owner.getId()));
+
+		assertThatThrownBy(() -> reservationService.get(reservation.id(), stranger.getId()))
+				.isInstanceOf(com.yuri.eventreservation.reservation.exception.ReservationNotFoundException.class);
+	}
+
+	private CreateReservationCommand command(UUID eventId, UUID userId) {
+		return new CreateReservationCommand(eventId, userId);
+	}
+
+	private User persistUser(String name, String email) {
+		return userRepository.saveAndFlush(new User(name, email, "{noop}password", Instant.now()));
 	}
 
 	private int reservedCount(UUID eventId) {

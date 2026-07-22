@@ -1,6 +1,5 @@
 package com.yuri.eventreservation.reservation.model;
 import java.time.Instant;
-import java.util.Locale;
 import java.util.Objects;
 import java.util.UUID;
 import jakarta.persistence.Column;
@@ -20,11 +19,8 @@ public class Reservation {
 	@Column(name = "event_id", nullable = false)
 	private UUID eventId;
 
-	@Column(name = "participant_name", nullable = false, length = 150)
-	private String participantName;
-
-	@Column(name = "participant_email", nullable = false, length = 320)
-	private String participantEmail;
+	@Column(name = "user_id", nullable = false)
+	private UUID userId;
 
 	@Enumerated(EnumType.STRING)
 	@Column(nullable = false, length = 20)
@@ -36,23 +32,12 @@ public class Reservation {
 	protected Reservation() {
 	}
 
-	public Reservation(UUID eventId, String participantName, String participantEmail, Instant createdAt) {
+	public Reservation(UUID eventId, UUID userId, Instant createdAt) {
 		this.id = UUID.randomUUID();
 		this.eventId = Objects.requireNonNull(eventId, "eventId must not be null");
-		this.participantName = normalizeName(participantName);
-		this.participantEmail = normalizeEmail(participantEmail);
+		this.userId = Objects.requireNonNull(userId, "userId must not be null");
 		this.status = ReservationStatus.CONFIRMED;
 		this.createdAt = Objects.requireNonNull(createdAt, "createdAt must not be null");
-	}
-
-	private static String normalizeName(String name) {
-		return Objects.requireNonNull(name, "participantName must not be null").trim();
-	}
-
-	private static String normalizeEmail(String email) {
-		return Objects.requireNonNull(email, "participantEmail must not be null")
-				.trim()
-				.toLowerCase(Locale.ROOT);
 	}
 
 	public UUID getId() {
@@ -63,12 +48,8 @@ public class Reservation {
 		return eventId;
 	}
 
-	public String getParticipantName() {
-		return participantName;
-	}
-
-	public String getParticipantEmail() {
-		return participantEmail;
+	public UUID getUserId() {
+		return userId;
 	}
 
 	public ReservationStatus getStatus() {

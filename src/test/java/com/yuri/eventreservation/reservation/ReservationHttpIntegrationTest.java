@@ -5,10 +5,13 @@ import java.net.URI;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
+import java.time.Instant;
 import java.util.UUID;
 import java.util.regex.Pattern;
 import com.yuri.eventreservation.database.PostgreSQLIntegrationTest;
 import com.yuri.eventreservation.auth.service.JwtService;
+import com.yuri.eventreservation.user.model.User;
+import com.yuri.eventreservation.user.repository.UserRepository;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -31,6 +34,8 @@ class ReservationHttpIntegrationTest extends PostgreSQLIntegrationTest {
 	private JdbcClient jdbcClient;
 	@Autowired
 	private JwtService jwtService;
+	@Autowired
+	private UserRepository userRepository;
 	private final HttpClient httpClient = HttpClient.newHttpClient();
 
 	@BeforeEach
@@ -38,96 +43,113 @@ class ReservationHttpIntegrationTest extends PostgreSQLIntegrationTest {
 	void resetReservationsAndCapacity() {
 		jdbcClient.sql("DELETE FROM notifications").update();
 		jdbcClient.sql("DELETE FROM reservations").update();
+		jdbcClient.sql("DELETE FROM users").update();
 		jdbcClient.sql("UPDATE events SET reserved_count = 0").update();
 	}
 
 	@Test
 	void createsAndGetsReservation() throws Exception {
-		var created = post(AVAILABLE_EVENT_ID, """
-				{"participantName":"  Maria Silva  ","participantEmail":"  MARIA@EXAMPLE.COM  "}
-				""");
+		User user = persistUser("Maria Silva", "maria@example.com");
+		var created = post(AVAILABLE_EVENT_ID, user.getId());
 
 		assertThat(created.statusCode()).isEqualTo(201);
 		assertThat(created.headers().firstValue("Location")).isEmpty();
 		assertThat(created.body()).contains(
 				"\"eventId\":\"" + AVAILABLE_EVENT_ID + "\"",
-				"\"participantName\":\"Maria Silva\"",
-				"\"participantEmail\":\"maria@example.com\"",
 				"\"status\":\"CONFIRMED\"",
-				"\"createdAt\":");
+				"\"createdAt\":")
+				.doesNotContain("participantName", "participantEmail", "userId");
 
 		String reservationId = reservationIdFrom(created.body());
-		var found = get("/api/v1/reservations/" + reservationId);
+		var found = get("/api/v1/reservations/" + reservationId, user.getId());
 		assertThat(found.statusCode()).isEqualTo(200);
 		assertThat(found.body()).contains(
 				"\"id\":\"" + reservationId + "\"",
 				"\"eventId\":\"" + AVAILABLE_EVENT_ID + "\"",
-				"\"participantName\":\"Maria Silva\"",
-				"\"participantEmail\":\"maria@example.com\"",
-				"\"status\":\"CONFIRMED\"");
+				"\"status\":\"CONFIRMED\"")
+				.doesNotContain("participantName", "participantEmail", "userId");
 	}
 
 	@Test
-	void validatesRequestAndIdentifiers() throws Exception {
-		assertThat(post(AVAILABLE_EVENT_ID, """
-				{"participantName":" ","participantEmail":"invalid-email"}
-				""").statusCode()).isEqualTo(400);
-		assertThat(post(AVAILABLE_EVENT_ID, """
-				{"participantName":"Maria Silva","participantEmail":""}
-				""").statusCode()).isEqualTo(400);
-		assertThat(post(AVAILABLE_EVENT_ID,
-				"{\"participantName\":\"" + "a".repeat(151)
-						+ "\",\"participantEmail\":\"maria@example.com\"}").statusCode()).isEqualTo(400);
-		assertThat(post(AVAILABLE_EVENT_ID,
-				"{\"participantName\":\"Maria Silva\",\"participantEmail\":\""
-						+ "a".repeat(309) + "@example.com\"}").statusCode()).isEqualTo(400);
-		assertThat(post("not-a-uuid", validBody()).statusCode()).isEqualTo(400);
-		assertThat(get("/api/v1/reservations/not-a-uuid").statusCode()).isEqualTo(400);
+	void validatesIdentifiers() throws Exception {
+		User user = persistUser("Maria Silva", "maria@example.com");
+		assertThat(post("not-a-uuid", user.getId()).statusCode()).isEqualTo(400);
+		assertThat(get("/api/v1/reservations/not-a-uuid", user.getId()).statusCode()).isEqualTo(400);
 	}
 
 	@Test
 	void returnsNotFoundForUnknownEventAndReservation() throws Exception {
-		assertThat(post(UNKNOWN_ID, validBody()).statusCode()).isEqualTo(404);
-		assertThat(get("/api/v1/reservations/" + UNKNOWN_ID).statusCode()).isEqualTo(404);
+		User user = persistUser("Maria Silva", "maria@example.com");
+		assertThat(post(UNKNOWN_ID, user.getId()).statusCode()).isEqualTo(404);
+		assertThat(get("/api/v1/reservations/" + UNKNOWN_ID, user.getId()).statusCode()).isEqualTo(404);
 	}
 
 	@Test
 	void returnsConflictForFullEventAndDuplicateParticipant() throws Exception {
+		User user = persistUser("Maria Silva", "maria@example.com");
 		jdbcClient.sql("UPDATE events SET reserved_count = capacity WHERE id = :eventId")
 				.param("eventId", UUID.fromString(FULL_EVENT_ID))
 				.update();
 
-		assertThat(post(FULL_EVENT_ID, validBody()).statusCode()).isEqualTo(409);
-		assertThat(post(AVAILABLE_EVENT_ID, validBody()).statusCode()).isEqualTo(201);
-		assertThat(post(AVAILABLE_EVENT_ID, """
-				{"participantName":"Outra Maria","participantEmail":"  MARIA@EXAMPLE.COM "}
-				""").statusCode()).isEqualTo(409);
+		assertThat(post(FULL_EVENT_ID, user.getId()).statusCode()).isEqualTo(409);
+		assertThat(post(AVAILABLE_EVENT_ID, user.getId()).statusCode()).isEqualTo(201);
+		assertThat(post(AVAILABLE_EVENT_ID, user.getId()).statusCode()).isEqualTo(409);
 	}
 
-	private String validBody() {
-		return """
-				{"participantName":"Maria Silva","participantEmail":"maria@example.com"}
-				""";
+	@Test
+	void hidesReservationFromAnotherUser() throws Exception {
+		User owner = persistUser("Maria Silva", "maria@example.com");
+		User stranger = persistUser("Joao Silva", "joao@example.com");
+		String reservationId = reservationIdFrom(post(AVAILABLE_EVENT_ID, owner.getId()).body());
+
+		assertThat(get("/api/v1/reservations/" + reservationId, stranger.getId()).statusCode()).isEqualTo(404);
 	}
 
-	private HttpResponse<String> post(String eventId, String body) throws IOException, InterruptedException {
+	@Test
+	void derivesReservationOwnerFromTokenAndIgnoresParticipantBody() throws Exception {
+		User owner = persistUser("Maria Silva", "maria@example.com");
+		User attemptedOwner = persistUser("Fake User", "fake@example.com");
+		String body = """
+				{"userId":"%s","participantName":"Fake User","participantEmail":"fake@example.com"}
+				""".formatted(attemptedOwner.getId());
+
+		HttpResponse<String> response = postWithBody(AVAILABLE_EVENT_ID, owner.getId(), body);
+
+		assertThat(response.statusCode()).isEqualTo(201);
+		UUID persistedUserId = jdbcClient.sql("SELECT user_id FROM reservations")
+				.query(UUID.class)
+				.single();
+		assertThat(persistedUserId).isEqualTo(owner.getId());
+	}
+
+	private HttpResponse<String> post(String eventId, UUID userId) throws IOException, InterruptedException {
 		var request = HttpRequest.newBuilder()
 				.uri(URI.create(baseUrl() + "/api/v1/events/" + eventId + "/reservations"))
+				.header("Authorization", bearerToken(userId))
+				.POST(HttpRequest.BodyPublishers.noBody())
+				.build();
+		return httpClient.send(request, HttpResponse.BodyHandlers.ofString());
+	}
+
+	private HttpResponse<String> get(String path, UUID userId) throws IOException, InterruptedException {
+		return get(URI.create(baseUrl() + path), userId);
+	}
+
+	private HttpResponse<String> postWithBody(String eventId, UUID userId, String body)
+			throws IOException, InterruptedException {
+		var request = HttpRequest.newBuilder()
+				.uri(URI.create(baseUrl() + "/api/v1/events/" + eventId + "/reservations"))
+				.header("Authorization", bearerToken(userId))
 				.header("Content-Type", "application/json")
-				.header("Authorization", bearerToken())
 				.POST(HttpRequest.BodyPublishers.ofString(body))
 				.build();
 		return httpClient.send(request, HttpResponse.BodyHandlers.ofString());
 	}
 
-	private HttpResponse<String> get(String path) throws IOException, InterruptedException {
-		return get(URI.create(baseUrl() + path));
-	}
-
-	private HttpResponse<String> get(URI uri) throws IOException, InterruptedException {
+	private HttpResponse<String> get(URI uri, UUID userId) throws IOException, InterruptedException {
 		var request = HttpRequest.newBuilder()
 				.uri(uri)
-				.header("Authorization", bearerToken())
+				.header("Authorization", bearerToken(userId))
 				.GET()
 				.build();
 		return httpClient.send(request, HttpResponse.BodyHandlers.ofString());
@@ -137,8 +159,12 @@ class ReservationHttpIntegrationTest extends PostgreSQLIntegrationTest {
 		return "http://localhost:" + port;
 	}
 
-	private String bearerToken() {
-		return "Bearer " + jwtService.issue(UUID.randomUUID()).accessToken();
+	private String bearerToken(UUID userId) {
+		return "Bearer " + jwtService.issue(userId).accessToken();
+	}
+
+	private User persistUser(String name, String email) {
+		return userRepository.saveAndFlush(new User(name, email, "{noop}password", Instant.now()));
 	}
 
 	private String reservationIdFrom(String responseBody) {

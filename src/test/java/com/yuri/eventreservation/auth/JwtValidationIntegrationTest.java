@@ -47,7 +47,7 @@ class JwtValidationIntegrationTest extends PostgreSQLIntegrationTest {
 
 	@Test
 	void rejectsTokenWithInvalidSignature() {
-		String token = token(OTHER_SECRET, "https://event-reservation-api.test",
+		String token = token(OTHER_SECRET, "https://event-reservation-api.test", UUID.randomUUID().toString(),
 				Instant.now(), Instant.now().plusSeconds(900));
 
 		assertThatThrownBy(() -> jwtDecoder.decode(token)).isInstanceOf(JwtException.class);
@@ -55,7 +55,7 @@ class JwtValidationIntegrationTest extends PostgreSQLIntegrationTest {
 
 	@Test
 	void rejectsTokenWithInvalidIssuer() {
-		String token = token(VALID_SECRET, "https://another-issuer.test",
+		String token = token(VALID_SECRET, "https://another-issuer.test", UUID.randomUUID().toString(),
 				Instant.now(), Instant.now().plusSeconds(900));
 
 		assertThatThrownBy(() -> jwtDecoder.decode(token)).isInstanceOf(JwtException.class);
@@ -63,20 +63,28 @@ class JwtValidationIntegrationTest extends PostgreSQLIntegrationTest {
 
 	@Test
 	void rejectsExpiredToken() {
-		String token = token(VALID_SECRET, "https://event-reservation-api.test",
+		String token = token(VALID_SECRET, "https://event-reservation-api.test", UUID.randomUUID().toString(),
 				Instant.now().minusSeconds(7200), Instant.now().minusSeconds(3600));
 
 		assertThatThrownBy(() -> jwtDecoder.decode(token)).isInstanceOf(JwtException.class);
 	}
 
-	private String token(String encodedSecret, String issuer, Instant issuedAt, Instant expiresAt) {
+	@Test
+	void rejectsTokenWhoseSubjectIsNotAUserUuid() {
+		String token = token(VALID_SECRET, "https://event-reservation-api.test", "not-a-uuid",
+				Instant.now(), Instant.now().plusSeconds(900));
+
+		assertThatThrownBy(() -> jwtDecoder.decode(token)).isInstanceOf(JwtException.class);
+	}
+
+	private String token(String encodedSecret, String issuer, String subject, Instant issuedAt, Instant expiresAt) {
 		SecretKey key = new SecretKeySpec(Base64.getDecoder().decode(encodedSecret), "HmacSHA256");
 		JwtEncoder encoder = NimbusJwtEncoder.withSecretKey(key)
 				.algorithm(MacAlgorithm.HS256)
 				.build();
 		JwtClaimsSet claims = JwtClaimsSet.builder()
 				.issuer(issuer)
-				.subject(UUID.randomUUID().toString())
+				.subject(subject)
 				.issuedAt(issuedAt)
 				.expiresAt(expiresAt)
 				.build();

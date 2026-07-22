@@ -1,6 +1,7 @@
 package com.yuri.eventreservation.auth.service;
 
 import java.time.Instant;
+import java.util.Optional;
 
 import com.yuri.eventreservation.auth.dto.UserResult;
 import com.yuri.eventreservation.auth.dto.TokenResult;
@@ -33,7 +34,7 @@ public class AuthService {
 
 	@Transactional(readOnly = true)
 	public TokenResult login(String email, String password) {
-		var user = userRepository.findByEmail(User.normalizeEmail(email));
+		Optional<User> user = userRepository.findByEmail(User.normalizeEmail(email));
 		String passwordHash = user.map(User::getPasswordHash).orElse(dummyPasswordHash);
 		boolean passwordMatches = passwordEncoder.matches(password, passwordHash);
 		if (user.isEmpty() || !passwordMatches) {

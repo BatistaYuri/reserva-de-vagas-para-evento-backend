@@ -4,6 +4,7 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
+import java.time.Instant;
 import java.util.UUID;
 import com.yuri.eventreservation.database.PostgreSQLIntegrationTest;
 import com.yuri.eventreservation.notification.model.Notification;
@@ -18,6 +19,8 @@ import com.yuri.eventreservation.notification.sender.SimulatedEmailNotificationS
 import com.yuri.eventreservation.notification.worker.NotificationQueueConsumer;
 import com.yuri.eventreservation.reservation.dto.CreateReservationCommand;
 import com.yuri.eventreservation.reservation.service.ReservationService;
+import com.yuri.eventreservation.user.model.User;
+import com.yuri.eventreservation.user.repository.UserRepository;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -43,6 +46,8 @@ class NotificationDeliveryIntegrationTest extends PostgreSQLIntegrationTest {
 	private SimulatedEmailNotificationSender emailSender;
 	@Autowired
 	private JdbcClient jdbcClient;
+	@Autowired
+	private UserRepository userRepository;
 
 	@BeforeEach
 	void configureSender() {
@@ -54,6 +59,7 @@ class NotificationDeliveryIntegrationTest extends PostgreSQLIntegrationTest {
 	void cleanMutableState() {
 		jdbcClient.sql("DELETE FROM notifications").update();
 		jdbcClient.sql("DELETE FROM reservations").update();
+		jdbcClient.sql("DELETE FROM users").update();
 		jdbcClient.sql("UPDATE events SET reserved_count = 0").update();
 	}
 
@@ -95,10 +101,11 @@ class NotificationDeliveryIntegrationTest extends PostgreSQLIntegrationTest {
 	}
 
 	private Notification createPendingNotification() {
+		User user = userRepository.saveAndFlush(new User(
+				"Maria Silva", "maria@example.com", "{noop}password", Instant.now()));
 		reservationService.create(new CreateReservationCommand(
 				EVENT_ID,
-				"Maria Silva",
-				"maria@example.com"));
+				user.getId()));
 		return notificationRepository.findAll().get(0);
 	}
 
