@@ -17,10 +17,27 @@ This document describes only the behavior currently implemented in the backend.
 - `reservedCount` must remain between zero and capacity.
 - Available spots equal `capacity - reservedCount`.
 - Events are listed by start time in ascending order.
-- Event responses include ID, name, start instant, location, capacity, and available spots.
-- Event responses do not expose `reservedCount` or entity metadata directly.
+- Event list responses include ID, name, start instant, location, and boolean `available`.
+- `available` is `true` while `reservedCount < capacity` and `false` when the event is full.
+- Event list responses do not expose `capacity`, `availableSpots`, `reservedCount`, or entity metadata.
+- Event detail responses include ID, name, start instant, location, capacity, and available spots.
+- Event detail responses do not expose `reservedCount` or entity metadata.
 - Looking up a missing event returns `404 Not Found`.
 - There are no endpoints for creating, updating, or deleting events.
+
+### Event catalog cache
+
+- `GET /api/v1/events` is cached in Redis as one versioned JSON snapshot.
+- `GET /api/v1/events/{eventId}` is not cached.
+- The list cache TTL defaults to 60 seconds and is configurable.
+- PostgreSQL remains the source of truth; Redis is never consulted to authorize or reject a reservation.
+- A cache miss or Redis read failure queries PostgreSQL.
+- Redis write or eviction failure does not turn a successful catalog read or reservation into an error.
+- Reservations that leave at least one spot do not invalidate the list cache because `available` remains `true`.
+- The reservation that consumes the last spot schedules cache invalidation only after the reservation transaction commits.
+- A rolled-back last-spot attempt does not invalidate the cache.
+- After invalidation, the next list request rebuilds the snapshot with `available: false`.
+- A brief stale response is possible between database commit and cache eviction, or until TTL expiry if eviction is lost. A subsequent reservation still receives the result enforced by PostgreSQL, including `409 Conflict` when full.
 
 ## Users and authentication
 
@@ -80,6 +97,8 @@ This document describes only the behavior currently implemented in the backend.
 - Capacity increment, confirmed reservation insertion, and confirmation-notification insertion occur in one PostgreSQL transaction.
 - If reservation persistence or notification registration fails, the capacity increment and all other changes from the operation are rolled back.
 - RabbitMQ and the notification sender are not called inside the reservation transaction.
+- Redis is not called inside the reservation transaction; last-spot eviction runs after commit.
+- Redis unavailability after commit does not cancel or downgrade a confirmed reservation.
 - Broker or sender unavailability after commit does not cancel or downgrade a confirmed reservation.
 
 ### Query
@@ -151,9 +170,10 @@ PENDING or RETRY -> PROCESSING -> SENT
 
 - Administrative event management.
 - Explicit HTTP idempotency keys and replaying the original successful response.
-- Reservation cancellation, temporary holds, Redis TTLs, and waiting lists.
+- Reservation cancellation, temporary holds, and waiting lists.
 - Real e-mail or WhatsApp delivery.
 - Automatic notification retries, backoff, dead-letter handling, and stale-lock recovery.
 - A global structured error contract such as Problem Details.
-- Rate limiting, caching, and multi-region coordination.
+- Cache hit/miss metrics, cache stampede prevention, detail caching, and multi-region cache coordination.
+- Rate limiting and multi-region business coordination.
 - Refresh tokens and access-token revocation.

@@ -17,6 +17,14 @@ spring:
     username: ${RABBITMQ_USERNAME:guest}
     password: ${RABBITMQ_PASSWORD:guest}
     publisher-confirm-type: correlated
+  data:
+    redis:
+      host: ${REDIS_HOST:localhost}
+      port: ${REDIS_PORT:6380}
+      connect-timeout: ${REDIS_CONNECT_TIMEOUT:500ms}
+      timeout: ${REDIS_COMMAND_TIMEOUT:500ms}
+      repositories:
+        enabled: false
 
 server:
   port: ${SERVER_PORT:8080}
@@ -24,6 +32,10 @@ server:
 notification:
   publisher-interval: ${NOTIFICATION_PUBLISHER_INTERVAL:5000}
   publisher-batch-size: ${NOTIFICATION_PUBLISHER_BATCH_SIZE:100}
+
+event:
+  catalog-cache:
+    ttl: ${EVENT_CATALOG_CACHE_TTL:60s}
 
 auth:
   jwt:

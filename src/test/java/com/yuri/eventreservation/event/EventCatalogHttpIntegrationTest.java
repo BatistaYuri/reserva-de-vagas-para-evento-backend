@@ -5,10 +5,14 @@ import java.net.URI;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
+import java.util.UUID;
 import com.yuri.eventreservation.database.PostgreSQLIntegrationTest;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.BeforeEach;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.web.server.LocalServerPort;
+import org.springframework.jdbc.core.simple.JdbcClient;
 
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
 class EventCatalogHttpIntegrationTest extends PostgreSQLIntegrationTest {
@@ -17,6 +21,13 @@ class EventCatalogHttpIntegrationTest extends PostgreSQLIntegrationTest {
 	private int port;
 	private static final String FIRST_EVENT_ID = "00000000-0000-0000-0000-000000000001";
 	private final HttpClient httpClient = HttpClient.newHttpClient();
+	@Autowired
+	private JdbcClient jdbcClient;
+
+	@BeforeEach
+	void resetEventCapacity() {
+		jdbcClient.sql("UPDATE events SET reserved_count = 0").update();
+	}
 
 	@Test
 	void listsInitialEventsWithoutExposingInternalFields() throws Exception {
@@ -27,8 +38,22 @@ class EventCatalogHttpIntegrationTest extends PostgreSQLIntegrationTest {
 				FIRST_EVENT_ID,
 				"00000000-0000-0000-0000-000000000002",
 				"00000000-0000-0000-0000-000000000003",
-				"\"availableSpots\"")
-				.doesNotContain("reservedCount");
+				"\"available\":true")
+				.doesNotContain("capacity", "availableSpots", "reservedCount");
+	}
+
+	@Test
+	void reportsUnavailableEventWithoutExposingCapacityNumbers() throws Exception {
+		jdbcClient.sql("UPDATE events SET reserved_count = capacity WHERE id = :eventId")
+				.param("eventId", UUID.fromString(FIRST_EVENT_ID))
+				.update();
+
+		var response = get("/api/v1/events");
+
+		assertThat(response.statusCode()).isEqualTo(200);
+		assertThat(response.body())
+				.contains("\"id\":\"" + FIRST_EVENT_ID + "\"", "\"available\":false")
+				.doesNotContain("capacity", "availableSpots", "reservedCount");
 	}
 
 	@Test

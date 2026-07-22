@@ -28,6 +28,16 @@ services:
       timeout: 5s
       retries: 10
 
+  redis:
+    image: redis:7.4-alpine
+    ports:
+      - "6380:6379"
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
   api:
     image: event-reservation:local
     build:
@@ -39,6 +49,11 @@ services:
       RABBITMQ_HOST: rabbitmq
       RABBITMQ_USERNAME: event_reservation
       RABBITMQ_PASSWORD: event_reservation
+      REDIS_HOST: redis
+      REDIS_PORT: 6379
+      REDIS_CONNECT_TIMEOUT: ${REDIS_CONNECT_TIMEOUT:-500ms}
+      REDIS_COMMAND_TIMEOUT: ${REDIS_COMMAND_TIMEOUT:-500ms}
+      EVENT_CATALOG_CACHE_TTL: ${EVENT_CATALOG_CACHE_TTL:-60s}
       JWT_ISSUER: ${JWT_ISSUER:-https://event-reservation-api.local}
       JWT_SECRET: ${JWT_SECRET:?JWT_SECRET must be set in .env}
       JWT_ACCESS_TOKEN_TTL: ${JWT_ACCESS_TOKEN_TTL:-PT8H}
@@ -48,6 +63,8 @@ services:
       postgres:
         condition: service_healthy
       rabbitmq:
+        condition: service_healthy
+      redis:
         condition: service_healthy
 
   worker:

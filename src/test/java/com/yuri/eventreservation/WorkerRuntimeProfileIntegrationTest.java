@@ -15,6 +15,8 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.context.ApplicationContext;
+import org.springframework.cache.CacheManager;
+import org.springframework.data.redis.connection.RedisConnectionFactory;
 import org.springframework.web.context.WebApplicationContext;
 import org.springframework.security.web.FilterChainProxy;
 
@@ -38,5 +40,7 @@ class WorkerRuntimeProfileIntegrationTest extends PostgreSQLIntegrationTest {
 		assertThat(applicationContext.getBeansOfType(PendingNotificationPublisher.class)).hasSize(1);
 		assertThat(applicationContext.getBeansOfType(NotificationQueueConsumer.class)).hasSize(1);
 		assertThat(applicationContext.getBeansOfType(NotificationDeliveryService.class)).hasSize(1);
+		assertThat(applicationContext.getBeansOfType(RedisConnectionFactory.class)).isEmpty();
+		assertThat(applicationContext.getBeansOfType(CacheManager.class)).isEmpty();
 	}
 }

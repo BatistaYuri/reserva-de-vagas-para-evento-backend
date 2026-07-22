@@ -49,6 +49,10 @@ public class Event {
 		return capacity - reservedCount;
 	}
 
+	public boolean isAvailable() {
+		return reservedCount < capacity;
+	}
+
 	public UUID getId() {
 		return id;
 	}
