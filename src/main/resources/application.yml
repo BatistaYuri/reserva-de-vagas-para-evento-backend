@@ -24,3 +24,9 @@ server:
 notification:
   publisher-interval: ${NOTIFICATION_PUBLISHER_INTERVAL:5000}
   publisher-batch-size: ${NOTIFICATION_PUBLISHER_BATCH_SIZE:100}
+
+auth:
+  jwt:
+    issuer: ${JWT_ISSUER:https://event-reservation-api}
+    secret: ${JWT_SECRET}
+    access-token-ttl: ${JWT_ACCESS_TOKEN_TTL:PT8H}

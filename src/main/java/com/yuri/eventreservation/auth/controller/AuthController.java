@@ -1,8 +1,11 @@
 package com.yuri.eventreservation.auth.controller;
 
 import com.yuri.eventreservation.auth.dto.RegisterUserRequest;
+import com.yuri.eventreservation.auth.dto.LoginRequest;
+import com.yuri.eventreservation.auth.dto.LoginResponse;
 import com.yuri.eventreservation.auth.dto.UserResponse;
 import com.yuri.eventreservation.auth.dto.UserResult;
+import com.yuri.eventreservation.auth.exception.InvalidCredentialsException;
 import com.yuri.eventreservation.auth.service.AuthService;
 import jakarta.validation.Valid;
 import org.springframework.context.annotation.Profile;
@@ -32,8 +35,18 @@ public class AuthController {
 		return ResponseEntity.status(HttpStatus.CREATED).body(UserResponse.from(result));
 	}
 
+	@PostMapping("/login")
+	public LoginResponse login(@Valid @RequestBody LoginRequest request) {
+		return LoginResponse.from(authService.login(request.email(), request.password()));
+	}
+
 	@ExceptionHandler(MethodArgumentNotValidException.class)
-	ResponseEntity<Void> handleInvalidRegistration() {
+	ResponseEntity<Void> handleInvalidAuthRequest() {
 		return ResponseEntity.badRequest().build();
+	}
+
+	@ExceptionHandler(InvalidCredentialsException.class)
+	ResponseEntity<Void> handleInvalidCredentials() {
+		return ResponseEntity.status(HttpStatus.UNAUTHORIZED).build();
 	}
 }

@@ -44,7 +44,7 @@ public class User {
 		return Objects.requireNonNull(name, "name must not be null").trim();
 	}
 
-	private static String normalizeEmail(String email) {
+	public static String normalizeEmail(String email) {
 		return Objects.requireNonNull(email, "email must not be null")
 				.trim()
 				.toLowerCase(Locale.ROOT);

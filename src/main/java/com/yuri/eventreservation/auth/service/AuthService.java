@@ -3,7 +3,9 @@ package com.yuri.eventreservation.auth.service;
 import java.time.Instant;
 
 import com.yuri.eventreservation.auth.dto.UserResult;
+import com.yuri.eventreservation.auth.dto.TokenResult;
 import com.yuri.eventreservation.auth.exception.EmailAlreadyRegisteredException;
+import com.yuri.eventreservation.auth.exception.InvalidCredentialsException;
 import com.yuri.eventreservation.user.model.User;
 import com.yuri.eventreservation.user.repository.UserRepository;
 import org.springframework.dao.DataIntegrityViolationException;
@@ -19,10 +21,25 @@ public class AuthService {
 	private static final String EMAIL_UNIQUE_CONSTRAINT = "uq_users_email";
 	private final UserRepository userRepository;
 	private final PasswordEncoder passwordEncoder;
+	private final JwtService jwtService;
+	private final String dummyPasswordHash;
 
-	public AuthService(UserRepository userRepository, PasswordEncoder passwordEncoder) {
+	public AuthService(UserRepository userRepository, PasswordEncoder passwordEncoder, JwtService jwtService) {
 		this.userRepository = userRepository;
 		this.passwordEncoder = passwordEncoder;
+		this.jwtService = jwtService;
+		this.dummyPasswordHash = passwordEncoder.encode("dummy-password-for-timing-equalization");
+	}
+
+	@Transactional(readOnly = true)
+	public TokenResult login(String email, String password) {
+		var user = userRepository.findByEmail(User.normalizeEmail(email));
+		String passwordHash = user.map(User::getPasswordHash).orElse(dummyPasswordHash);
+		boolean passwordMatches = passwordEncoder.matches(password, passwordHash);
+		if (user.isEmpty() || !passwordMatches) {
+			throw new InvalidCredentialsException();
+		}
+		return jwtService.issue(user.orElseThrow().getId());
 	}
 
 	@Transactional
