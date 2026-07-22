@@ -1,4 +1,4 @@
-package com.yuri.eventreservation.notification.service;
+package com.yuri.eventreservation.notification.sender;
 import java.util.UUID;
 
 public record NotificationSendCommand(

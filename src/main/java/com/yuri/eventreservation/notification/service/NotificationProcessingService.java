@@ -2,9 +2,11 @@ package com.yuri.eventreservation.notification.service;
 import java.util.UUID;
 import com.yuri.eventreservation.notification.repository.NotificationRepository;
 import org.springframework.stereotype.Service;
+import org.springframework.context.annotation.Profile;
 import org.springframework.transaction.annotation.Transactional;
 
 @Service
+@Profile("worker | default")
 public class NotificationProcessingService {
 
 	private final NotificationRepository notificationRepository;

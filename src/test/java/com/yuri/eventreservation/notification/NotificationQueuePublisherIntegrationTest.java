@@ -3,7 +3,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import java.util.UUID;
 import com.yuri.eventreservation.database.PostgreSQLIntegrationTest;
 import com.yuri.eventreservation.notification.config.NotificationQueueConfiguration;
-import com.yuri.eventreservation.notification.service.NotificationQueuePublisher;
+import com.yuri.eventreservation.notification.queue.NotificationQueuePublisher;
 import org.junit.jupiter.api.Test;
 import org.springframework.amqp.rabbit.core.RabbitTemplate;
 import org.springframework.beans.factory.annotation.Autowired;

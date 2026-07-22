@@ -1,4 +1,4 @@
-package com.yuri.eventreservation.notification.service;
+package com.yuri.eventreservation.notification.queue;
 import java.time.Duration;
 import java.util.UUID;
 import java.util.concurrent.TimeUnit;
@@ -7,8 +7,10 @@ import org.springframework.amqp.AmqpException;
 import org.springframework.amqp.rabbit.connection.CorrelationData;
 import org.springframework.amqp.rabbit.core.RabbitTemplate;
 import org.springframework.stereotype.Component;
+import org.springframework.context.annotation.Profile;
 
 @Component
+@Profile("worker | default")
 public class NotificationQueuePublisher {
 
 	private static final Duration CONFIRMATION_TIMEOUT = Duration.ofSeconds(5);

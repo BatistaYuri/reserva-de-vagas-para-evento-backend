@@ -1,0 +1,68 @@
+services:
+  postgres:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_DB: event_reservation
+      POSTGRES_USER: event_reservation
+      POSTGRES_PASSWORD: event_reservation
+    ports:
+      - "5440:5432"
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U event_reservation -d event_reservation"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  rabbitmq:
+    image: rabbitmq:4-management-alpine
+    environment:
+      RABBITMQ_DEFAULT_USER: event_reservation
+      RABBITMQ_DEFAULT_PASS: event_reservation
+    ports:
+      - "15672:15672"
+    healthcheck:
+      test: ["CMD", "rabbitmq-diagnostics", "-q", "ping"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  api:
+    image: event-reservation:local
+    build:
+      context: .
+      dockerfile: Dockerfile.worker
+    environment:
+      SPRING_PROFILES_ACTIVE: api
+      DATABASE_URL: jdbc:postgresql://postgres:5432/event_reservation
+      RABBITMQ_HOST: rabbitmq
+      RABBITMQ_USERNAME: event_reservation
+      RABBITMQ_PASSWORD: event_reservation
+    ports:
+      - "8080:8080"
+    depends_on:
+      postgres:
+        condition: service_healthy
+      rabbitmq:
+        condition: service_healthy
+
+  worker:
+    image: event-reservation:local
+    build:
+      context: .
+      dockerfile: Dockerfile.worker
+    environment:
+      SPRING_PROFILES_ACTIVE: worker
+      DATABASE_URL: jdbc:postgresql://postgres:5432/event_reservation
+      RABBITMQ_HOST: rabbitmq
+      RABBITMQ_USERNAME: event_reservation
+      RABBITMQ_PASSWORD: event_reservation
+    depends_on:
+      postgres:
+        condition: service_healthy
+      rabbitmq:
+        condition: service_healthy
+
+volumes:
+  postgres-data:

@@ -1,0 +1,32 @@
+package com.yuri.eventreservation;
+
+import static org.assertj.core.api.Assertions.assertThat;
+
+import com.yuri.eventreservation.database.PostgreSQLIntegrationTest;
+import com.yuri.eventreservation.event.controller.EventController;
+import com.yuri.eventreservation.notification.service.NotificationDeliveryService;
+import com.yuri.eventreservation.notification.queue.NotificationQueuePublisher;
+import com.yuri.eventreservation.notification.worker.NotificationQueueConsumer;
+import com.yuri.eventreservation.notification.worker.PendingNotificationPublisher;
+import com.yuri.eventreservation.reservation.controller.ReservationController;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.context.ApplicationContext;
+
+@SpringBootTest(properties = "spring.profiles.active=api")
+class ApiRuntimeProfileIntegrationTest extends PostgreSQLIntegrationTest {
+
+	@Autowired
+	private ApplicationContext applicationContext;
+
+	@Test
+	void startsApiWithoutWorkerComponents() {
+		assertThat(applicationContext.getBeansOfType(EventController.class)).hasSize(1);
+		assertThat(applicationContext.getBeansOfType(ReservationController.class)).hasSize(1);
+		assertThat(applicationContext.getBeansOfType(NotificationQueuePublisher.class)).isEmpty();
+		assertThat(applicationContext.getBeansOfType(PendingNotificationPublisher.class)).isEmpty();
+		assertThat(applicationContext.getBeansOfType(NotificationQueueConsumer.class)).isEmpty();
+		assertThat(applicationContext.getBeansOfType(NotificationDeliveryService.class)).isEmpty();
+	}
+}
