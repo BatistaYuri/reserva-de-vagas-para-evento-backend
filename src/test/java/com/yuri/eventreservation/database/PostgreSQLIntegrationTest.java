@@ -15,5 +15,7 @@ public abstract class PostgreSQLIntegrationTest {
 		registry.add("spring.datasource.url", POSTGRESQL::getJdbcUrl);
 		registry.add("spring.datasource.username", POSTGRESQL::getUsername);
 		registry.add("spring.datasource.password", POSTGRESQL::getPassword);
+		registry.add("notification.publisher-interval", () -> 3600000);
+		registry.add("spring.rabbitmq.listener.simple.auto-startup", () -> false);
 	}
 }

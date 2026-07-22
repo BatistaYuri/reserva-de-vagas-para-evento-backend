@@ -11,6 +11,16 @@ spring:
     open-in-view: false
   flyway:
     enabled: true
+  rabbitmq:
+    host: ${RABBITMQ_HOST:localhost}
+    port: ${RABBITMQ_PORT:5672}
+    username: ${RABBITMQ_USERNAME:guest}
+    password: ${RABBITMQ_PASSWORD:guest}
+    publisher-confirm-type: correlated
 
 server:
   port: ${SERVER_PORT:8080}
+
+notification:
+  publisher-interval: ${NOTIFICATION_PUBLISHER_INTERVAL:5000}
+  publisher-batch-size: ${NOTIFICATION_PUBLISHER_BATCH_SIZE:100}
