@@ -148,9 +148,12 @@ GET  /api/v1/events
 GET  /api/v1/events/{eventId}
 POST /api/v1/events/{eventId}/reservations
 GET  /api/v1/reservations/{reservationId}
+GET  /api/v1/health
 ```
 
 Expected domain exceptions use Spring `@ResponseStatus`. There is no global Problem Details handler in the current implementation.
+
+The public health endpoint belongs only to the API and default profiles. It reports that the HTTP application is running and does not inspect PostgreSQL, RabbitMQ, or external services.
 
 ## Configuration and local runtime
 

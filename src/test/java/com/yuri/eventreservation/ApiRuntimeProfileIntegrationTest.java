@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import com.yuri.eventreservation.database.PostgreSQLIntegrationTest;
 import com.yuri.eventreservation.event.controller.EventController;
+import com.yuri.eventreservation.health.controller.HealthController;
 import com.yuri.eventreservation.notification.service.NotificationDeliveryService;
 import com.yuri.eventreservation.notification.queue.NotificationQueuePublisher;
 import com.yuri.eventreservation.notification.worker.NotificationQueueConsumer;
@@ -23,6 +24,7 @@ class ApiRuntimeProfileIntegrationTest extends PostgreSQLIntegrationTest {
 	@Test
 	void startsApiWithoutWorkerComponents() {
 		assertThat(applicationContext.getBeansOfType(EventController.class)).hasSize(1);
+		assertThat(applicationContext.getBeansOfType(HealthController.class)).hasSize(1);
 		assertThat(applicationContext.getBeansOfType(ReservationController.class)).hasSize(1);
 		assertThat(applicationContext.getBeansOfType(NotificationQueuePublisher.class)).isEmpty();
 		assertThat(applicationContext.getBeansOfType(PendingNotificationPublisher.class)).isEmpty();

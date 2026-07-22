@@ -116,6 +116,8 @@ PENDING or RETRY -> PROCESSING -> SENT
 
 ## HTTP conventions
 
+- `GET /api/v1/health` is public and returns `200 OK` with `{ "status": "UP" }` while the API is running.
+- The health endpoint is not loaded by the worker profile and does not report dependency readiness.
 - Successful reads: `200 OK`.
 - Successful reservation creation: `201 Created`.
 - Bean Validation failures and malformed route parameters: `400 Bad Request`.
