@@ -1,7 +1,5 @@
 package com.yuri.eventreservation.reservation;
-
 import static org.assertj.core.api.Assertions.assertThat;
-
 import java.io.IOException;
 import java.net.URI;
 import java.net.http.HttpClient;
@@ -9,7 +7,6 @@ import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 import java.util.UUID;
 import java.util.regex.Pattern;
-
 import com.yuri.eventreservation.database.PostgreSQLIntegrationTest;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -36,6 +33,7 @@ class ReservationHttpIntegrationTest extends PostgreSQLIntegrationTest {
 	@BeforeEach
 	@AfterEach
 	void resetReservationsAndCapacity() {
+		jdbcClient.sql("DELETE FROM notifications").update();
 		jdbcClient.sql("DELETE FROM reservations").update();
 		jdbcClient.sql("UPDATE events SET reserved_count = 0").update();
 	}

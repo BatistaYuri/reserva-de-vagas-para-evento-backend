@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import java.util.UUID;
 import com.yuri.eventreservation.database.PostgreSQLIntegrationTest;
 import com.yuri.eventreservation.event.exception.EventNotFoundException;
+import com.yuri.eventreservation.notification.repository.NotificationRepository;
 import com.yuri.eventreservation.reservation.dto.CreateReservationCommand;
 import com.yuri.eventreservation.reservation.dto.ReservationResult;
 import com.yuri.eventreservation.reservation.exception.EventFullException;
@@ -26,11 +27,14 @@ class ReservationServiceIntegrationTest extends PostgreSQLIntegrationTest {
 	@Autowired
 	private ReservationService reservationService;
 	@Autowired
+	private NotificationRepository notificationRepository;
+	@Autowired
 	private JdbcClient jdbcClient;
 
 	@BeforeEach
 	@AfterEach
 	void resetReservationsAndCapacity() {
+		jdbcClient.sql("DELETE FROM notifications").update();
 		jdbcClient.sql("DELETE FROM reservations").update();
 		jdbcClient.sql("UPDATE events SET reserved_count = 0").update();
 	}
@@ -51,6 +55,7 @@ class ReservationServiceIntegrationTest extends PostgreSQLIntegrationTest {
 		assertThat(persisted.status()).isEqualTo(result.status());
 		assertThat(reservedCount(AVAILABLE_EVENT_ID)).isEqualTo(1);
 		assertThat(reservationCount(AVAILABLE_EVENT_ID)).isEqualTo(1);
+		assertThat(notificationRepository.count()).isEqualTo(1);
 	}
 
 	@Test
@@ -65,6 +70,7 @@ class ReservationServiceIntegrationTest extends PostgreSQLIntegrationTest {
 
 		assertThat(reservedCount(FULL_EVENT_ID)).isEqualTo(1);
 		assertThat(reservationCount(FULL_EVENT_ID)).isZero();
+		assertThat(notificationRepository.count()).isZero();
 	}
 
 	@Test
@@ -78,6 +84,7 @@ class ReservationServiceIntegrationTest extends PostgreSQLIntegrationTest {
 
 		assertThat(reservedCount(AVAILABLE_EVENT_ID)).isEqualTo(1);
 		assertThat(reservationCount(AVAILABLE_EVENT_ID)).isEqualTo(1);
+		assertThat(notificationRepository.count()).isEqualTo(1);
 	}
 
 	@Test
@@ -108,4 +115,5 @@ class ReservationServiceIntegrationTest extends PostgreSQLIntegrationTest {
 				.query(Integer.class)
 				.single();
 	}
+
 }

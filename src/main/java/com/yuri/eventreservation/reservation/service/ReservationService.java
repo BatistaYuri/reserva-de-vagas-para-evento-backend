@@ -1,11 +1,10 @@
 package com.yuri.eventreservation.reservation.service;
-
 import java.time.Instant;
 import java.util.UUID;
-
 import com.yuri.eventreservation.event.exception.EventNotFoundException;
 import com.yuri.eventreservation.event.service.EventCapacityResult;
 import com.yuri.eventreservation.event.service.EventCapacityService;
+import com.yuri.eventreservation.notification.service.NotificationService;
 import com.yuri.eventreservation.reservation.dto.CreateReservationCommand;
 import com.yuri.eventreservation.reservation.dto.ReservationResult;
 import com.yuri.eventreservation.reservation.exception.EventFullException;
@@ -24,10 +23,15 @@ public class ReservationService {
 	private static final String PARTICIPANT_UNIQUE_CONSTRAINT = "uq_reservations_event_participant_email";
 	private final ReservationRepository reservationRepository;
 	private final EventCapacityService eventCapacityService;
+	private final NotificationService notificationService;
 
-	public ReservationService(ReservationRepository reservationRepository, EventCapacityService eventCapacityService) {
+	public ReservationService(
+			ReservationRepository reservationRepository,
+			EventCapacityService eventCapacityService,
+			NotificationService notificationService) {
 		this.reservationRepository = reservationRepository;
 		this.eventCapacityService = eventCapacityService;
+		this.notificationService = notificationService;
 	}
 
 	@Transactional(isolation = Isolation.READ_COMMITTED)
@@ -42,7 +46,14 @@ public class ReservationService {
 		);
 
 		try {
-			return ReservationResult.from(reservationRepository.saveAndFlush(reservation));
+			Reservation saved = reservationRepository.saveAndFlush(reservation);
+			notificationService.registerReservationConfirmation(
+					saved.getId(),
+					saved.getEventId(),
+					saved.getParticipantName(),
+					saved.getParticipantEmail(),
+					saved.getCreatedAt());
+			return ReservationResult.from(saved);
 		}
 		catch (DataIntegrityViolationException exception) {
 			if (causedByConstraint(exception, PARTICIPANT_UNIQUE_CONSTRAINT)) {
