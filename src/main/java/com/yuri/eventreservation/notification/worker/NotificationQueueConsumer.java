@@ -29,8 +29,6 @@ public class NotificationQueueConsumer {
 		catch (IllegalArgumentException exception) {
 			throw new AmqpRejectAndDontRequeueException("Invalid notification ID", exception);
 		}
-		if (processingService.acquire(parsedNotificationId)) {
-			deliveryService.deliver(parsedNotificationId);
-		}
+		processingService.acquire(parsedNotificationId).ifPresent(deliveryService::deliver);
 	}
 }
