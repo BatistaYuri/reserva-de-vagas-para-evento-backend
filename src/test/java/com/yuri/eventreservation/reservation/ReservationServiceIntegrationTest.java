@@ -7,6 +7,7 @@ import com.yuri.eventreservation.database.PostgreSQLIntegrationTest;
 import com.yuri.eventreservation.event.exception.EventNotFoundException;
 import com.yuri.eventreservation.notification.repository.NotificationRepository;
 import com.yuri.eventreservation.reservation.dto.CreateReservationCommand;
+import com.yuri.eventreservation.reservation.dto.ReservationDetailsResult;
 import com.yuri.eventreservation.reservation.dto.ReservationResult;
 import com.yuri.eventreservation.reservation.exception.EventFullException;
 import com.yuri.eventreservation.reservation.exception.UserAlreadyReservedException;
@@ -52,9 +53,12 @@ class ReservationServiceIntegrationTest extends PostgreSQLIntegrationTest {
 
 		assertThat(result.id()).isNotNull();
 		assertThat(result.status()).isEqualTo(ReservationStatus.CONFIRMED);
-		ReservationResult persisted = reservationService.get(result.id(), user.getId());
+		ReservationDetailsResult persisted = reservationService.get(result.id(), user.getId());
 		assertThat(persisted.id()).isEqualTo(result.id());
 		assertThat(persisted.eventId()).isEqualTo(result.eventId());
+		assertThat(persisted.eventName()).isEqualTo("Workshop de Arquitetura de Software");
+		assertThat(persisted.startsAt()).isEqualTo(Instant.parse("2026-08-15T12:00:00Z"));
+		assertThat(persisted.location()).isEqualTo("Online");
 		assertThat(persisted.status()).isEqualTo(result.status());
 		assertThat(reservedCount(AVAILABLE_EVENT_ID)).isEqualTo(1);
 		assertThat(reservationCount(AVAILABLE_EVENT_ID)).isEqualTo(1);
@@ -123,7 +127,7 @@ class ReservationServiceIntegrationTest extends PostgreSQLIntegrationTest {
 		reservationService.create(command(AVAILABLE_EVENT_ID, anotherUser.getId()));
 
 		assertThat(reservationService.listByUser(owner.getId()))
-				.extracting(ReservationResult::id)
+				.extracting(ReservationDetailsResult::id)
 				.containsExactly(second.id(), first.id());
 		assertThat(reservationService.listByUser(UUID.randomUUID())).isEmpty();
 	}

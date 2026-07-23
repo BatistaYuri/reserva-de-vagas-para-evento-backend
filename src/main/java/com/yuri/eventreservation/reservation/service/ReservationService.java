@@ -7,6 +7,7 @@ import com.yuri.eventreservation.event.service.EventCapacityResult;
 import com.yuri.eventreservation.event.service.EventCapacityService;
 import com.yuri.eventreservation.notification.service.NotificationService;
 import com.yuri.eventreservation.reservation.dto.CreateReservationCommand;
+import com.yuri.eventreservation.reservation.dto.ReservationDetailsResult;
 import com.yuri.eventreservation.reservation.dto.ReservationResult;
 import com.yuri.eventreservation.reservation.exception.EventFullException;
 import com.yuri.eventreservation.reservation.exception.UserAlreadyReservedException;
@@ -70,15 +71,14 @@ public class ReservationService {
 	}
 
 	@Transactional(readOnly = true)
-	public ReservationResult get(UUID reservationId, UUID userId) {
-		return reservationRepository.findByIdAndUserId(reservationId, userId)
-				.map(ReservationResult::from)
+	public ReservationDetailsResult get(UUID reservationId, UUID userId) {
+		return reservationRepository.findDetailsByIdAndUserId(reservationId, userId)
 				.orElseThrow(() -> new ReservationNotFoundException(reservationId));
 	}
 
 	@Transactional(readOnly = true)
-	public List<ReservationResult> listByUser(UUID userId) {
-		return reservationRepository.findAllByUserIdOrderByCreatedAtDesc(userId).stream().map(ReservationResult::from).toList();
+	public List<ReservationDetailsResult> listByUser(UUID userId) {
+		return reservationRepository.findAllDetailsByUserId(userId);
 	}
 
 	private void reserveEventSpot(UUID eventId) {

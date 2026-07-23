@@ -66,6 +66,9 @@ class ReservationHttpIntegrationTest extends PostgreSQLIntegrationTest {
 		assertThat(found.body()).contains(
 				"\"id\":\"" + reservationId + "\"",
 				"\"eventId\":\"" + AVAILABLE_EVENT_ID + "\"",
+				"\"eventName\":\"Workshop de Arquitetura de Software\"",
+				"\"startsAt\":\"2026-08-15T12:00:00Z\"",
+				"\"location\":\"Online\"",
 				"\"status\":\"CONFIRMED\"")
 				.doesNotContain("participantName", "participantEmail", "userId");
 	}
@@ -117,7 +120,15 @@ class ReservationHttpIntegrationTest extends PostgreSQLIntegrationTest {
 
 		assertThat(response.statusCode()).isEqualTo(200);
 		assertThat(response.body())
-				.contains(firstReservationId, secondReservationId)
+				.contains(
+						firstReservationId,
+						secondReservationId,
+						"\"eventName\":\"Workshop de Arquitetura de Software\"",
+						"\"eventName\":\"Imersão em Sistemas Distribuídos\"",
+						"\"startsAt\":\"2026-08-15T12:00:00Z\"",
+						"\"startsAt\":\"2026-09-05T12:00:00Z\"",
+						"\"location\":\"Online\"",
+						"\"location\":\"Florianópolis/SC\"")
 				.doesNotContain("participantName", "participantEmail", "userId");
 		assertThat(response.body().indexOf(secondReservationId))
 				.isLessThan(response.body().indexOf(firstReservationId));

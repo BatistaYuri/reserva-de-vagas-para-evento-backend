@@ -105,7 +105,7 @@ This document describes only the behavior currently implemented in the backend.
 
 - Reservations can be queried by their UUID.
 - Reservations can be listed by the authenticated user.
-- A reservation response contains its ID, event ID, status, and creation instant.
+- Reservation query responses contain reservation ID, event ID, event name, event start instant, event location, status, and creation instant.
 - The reservation list contains only the authenticated user's reservations, ordered from newest to oldest.
 - A user without reservations receives an empty list.
 - A reservation can be queried only by its owner; an existing reservation belonging to another user returns `404 Not Found`.
