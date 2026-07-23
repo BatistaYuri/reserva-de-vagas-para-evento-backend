@@ -42,7 +42,7 @@ services:
     image: event-reservation:local
     build:
       context: .
-      dockerfile: Dockerfile.worker
+      dockerfile: Dockerfile
     environment:
       SPRING_PROFILES_ACTIVE: api
       DATABASE_URL: jdbc:postgresql://postgres:5432/event_reservation
@@ -71,7 +71,7 @@ services:
     image: event-reservation:local
     build:
       context: .
-      dockerfile: Dockerfile.worker
+      dockerfile: Dockerfile
     environment:
       SPRING_PROFILES_ACTIVE: worker
       DATABASE_URL: jdbc:postgresql://postgres:5432/event_reservation

@@ -1,0 +1,15 @@
+.git
+.github
+.idea
+.vscode
+.env
+.env.*
+!.env.example
+target
+*.log
+logs
+load-tests
+CODEX_PROMPT_EXAMPLES.md
+DESAFIO.md
+PLANEJAMENTO_*.md
+PLANO_DE_BRANCHES_E_COMMITS.md
