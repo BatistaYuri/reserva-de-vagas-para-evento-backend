@@ -106,6 +106,34 @@ class ReservationHttpIntegrationTest extends PostgreSQLIntegrationTest {
 	}
 
 	@Test
+	void listsOnlyAuthenticatedUserReservationsNewestFirst() throws Exception {
+		User owner = persistUser("Maria Silva", "maria@example.com");
+		User anotherUser = persistUser("Joao Silva", "joao@example.com");
+		String firstReservationId = reservationIdFrom(post(AVAILABLE_EVENT_ID, owner.getId()).body());
+		String secondReservationId = reservationIdFrom(post(FULL_EVENT_ID, owner.getId()).body());
+		post(AVAILABLE_EVENT_ID, anotherUser.getId());
+
+		var response = get("/api/v1/reservations", owner.getId());
+
+		assertThat(response.statusCode()).isEqualTo(200);
+		assertThat(response.body())
+				.contains(firstReservationId, secondReservationId)
+				.doesNotContain("participantName", "participantEmail", "userId");
+		assertThat(response.body().indexOf(secondReservationId))
+				.isLessThan(response.body().indexOf(firstReservationId));
+	}
+
+	@Test
+	void returnsEmptyListWhenAuthenticatedUserHasNoReservations() throws Exception {
+		User user = persistUser("Maria Silva", "maria@example.com");
+
+		var response = get("/api/v1/reservations", user.getId());
+
+		assertThat(response.statusCode()).isEqualTo(200);
+		assertThat(response.body()).isEqualTo("[]");
+	}
+
+	@Test
 	void derivesReservationOwnerFromTokenAndIgnoresParticipantBody() throws Exception {
 		User owner = persistUser("Maria Silva", "maria@example.com");
 		User attemptedOwner = persistUser("Fake User", "fake@example.com");

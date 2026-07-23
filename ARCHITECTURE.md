@@ -216,6 +216,7 @@ POST /api/v1/auth/login
 GET  /api/v1/events
 GET  /api/v1/events/{eventId}
 POST /api/v1/events/{eventId}/reservations
+GET  /api/v1/reservations
 GET  /api/v1/reservations/{reservationId}
 GET  /api/v1/health
 ```
@@ -227,6 +228,10 @@ It does not return `capacity`, `availableSpots`, or `reservedCount`. The event
 detail retains `capacity` and `availableSpots` and does not expose `reservedCount`.
 
 The reservation creation request has no body. Reservation responses do not expose user ID, participant name, or participant e-mail. `ReservationService` obtains the user's name and normalized e-mail through the `user` module's `UserProfileService` capability only to create the immutable notification destination and payload within the reservation transaction.
+
+The reservation list route returns only reservations owned by the authenticated
+user, ordered from newest to oldest. An owner with no reservations receives an
+empty list.
 
 Expected domain exceptions use Spring `@ResponseStatus`. There is no global Problem Details handler in the current implementation.
 

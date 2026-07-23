@@ -1,5 +1,6 @@
 package com.yuri.eventreservation.reservation.controller;
 
+import java.util.List;
 import java.util.UUID;
 
 import com.yuri.eventreservation.reservation.dto.CreateReservationCommand;
@@ -39,6 +40,11 @@ public class ReservationController {
 	@GetMapping("/reservations/{reservationId}")
 	public ReservationResponse get(@PathVariable UUID reservationId, @AuthenticationPrincipal Jwt jwt) {
 		return ReservationResponse.from(reservationService.get(reservationId, userId(jwt)));
+	}
+
+	@GetMapping("/reservations")
+	public List<ReservationResponse> list(@AuthenticationPrincipal Jwt jwt) {
+		return reservationService.listByUser(userId(jwt)).stream().map(ReservationResponse::from).toList();
 	}
 
 	private UUID userId(Jwt jwt) {

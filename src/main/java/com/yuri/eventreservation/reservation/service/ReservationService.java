@@ -1,5 +1,6 @@
 package com.yuri.eventreservation.reservation.service;
 import java.time.Instant;
+import java.util.List;
 import java.util.UUID;
 import com.yuri.eventreservation.event.exception.EventNotFoundException;
 import com.yuri.eventreservation.event.service.EventCapacityResult;
@@ -73,6 +74,11 @@ public class ReservationService {
 		return reservationRepository.findByIdAndUserId(reservationId, userId)
 				.map(ReservationResult::from)
 				.orElseThrow(() -> new ReservationNotFoundException(reservationId));
+	}
+
+	@Transactional(readOnly = true)
+	public List<ReservationResult> listByUser(UUID userId) {
+		return reservationRepository.findAllByUserIdOrderByCreatedAtDesc(userId).stream().map(ReservationResult::from).toList();
 	}
 
 	private void reserveEventSpot(UUID eventId) {

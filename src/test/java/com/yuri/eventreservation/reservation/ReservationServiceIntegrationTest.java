@@ -114,6 +114,20 @@ class ReservationServiceIntegrationTest extends PostgreSQLIntegrationTest {
 				.isInstanceOf(com.yuri.eventreservation.reservation.exception.ReservationNotFoundException.class);
 	}
 
+	@Test
+	void listsOnlyUserReservationsNewestFirst() {
+		User owner = persistUser("Maria Silva", "maria@example.com");
+		User anotherUser = persistUser("Joao Silva", "joao@example.com");
+		ReservationResult first = reservationService.create(command(AVAILABLE_EVENT_ID, owner.getId()));
+		ReservationResult second = reservationService.create(command(FULL_EVENT_ID, owner.getId()));
+		reservationService.create(command(AVAILABLE_EVENT_ID, anotherUser.getId()));
+
+		assertThat(reservationService.listByUser(owner.getId()))
+				.extracting(ReservationResult::id)
+				.containsExactly(second.id(), first.id());
+		assertThat(reservationService.listByUser(UUID.randomUUID())).isEmpty();
+	}
+
 	private CreateReservationCommand command(UUID eventId, UUID userId) {
 		return new CreateReservationCommand(eventId, userId);
 	}
