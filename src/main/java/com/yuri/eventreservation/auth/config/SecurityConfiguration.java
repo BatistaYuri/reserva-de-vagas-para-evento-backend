@@ -18,6 +18,9 @@ import org.springframework.security.crypto.password.DelegatingPasswordEncoder;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.security.crypto.password.Pbkdf2PasswordEncoder;
 import org.springframework.security.web.SecurityFilterChain;
+import org.springframework.security.oauth2.server.resource.web.authentication.BearerTokenAuthenticationFilter;
+
+import com.yuri.eventreservation.ratelimit.RateLimitFilter;
 
 @Configuration
 @Profile("api | default")
@@ -40,10 +43,11 @@ public class SecurityConfiguration {
 	}
 
 	@Bean
-	SecurityFilterChain securityFilterChain(HttpSecurity http) throws Exception {
+	SecurityFilterChain securityFilterChain(HttpSecurity http, RateLimitFilter rateLimitFilter) throws Exception {
 		configureStatelessApi(http);
 		configureAuthorization(http);
 		configureJwt(http);
+		http.addFilterAfter(rateLimitFilter, BearerTokenAuthenticationFilter.class);
 
 		return http.build();
 	}
