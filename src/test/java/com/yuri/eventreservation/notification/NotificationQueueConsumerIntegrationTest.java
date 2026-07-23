@@ -9,6 +9,7 @@ import java.util.concurrent.Future;
 import java.util.concurrent.TimeUnit;
 import com.yuri.eventreservation.database.PostgreSQLIntegrationTest;
 import com.yuri.eventreservation.notification.model.NotificationStatus;
+import com.yuri.eventreservation.notification.model.NotificationChannel;
 import com.yuri.eventreservation.notification.repository.NotificationRepository;
 import com.yuri.eventreservation.notification.service.NotificationProcessingService;
 import com.yuri.eventreservation.reservation.dto.CreateReservationCommand;
@@ -52,8 +53,14 @@ class NotificationQueueConsumerIntegrationTest extends PostgreSQLIntegrationTest
 	void ignoresDuplicateMessageAfterAcquisition() {
 		UUID notificationId = createPendingNotification();
 
-		assertThat(processingService.acquire(notificationId)).isTrue();
-		assertThat(processingService.acquire(notificationId)).isFalse();
+		assertThat(processingService.acquire(notificationId))
+				.hasValueSatisfying(acquired -> {
+					assertThat(acquired.id()).isEqualTo(notificationId);
+					assertThat(acquired.channel()).isEqualTo(NotificationChannel.EMAIL);
+					assertThat(acquired.destination()).isEqualTo("maria@example.com");
+					assertThat(acquired.payload()).contains("\"participantName\": \"Maria Silva\"");
+				});
+		assertThat(processingService.acquire(notificationId)).isEmpty();
 		assertProcessing(notificationId);
 	}
 
@@ -84,7 +91,7 @@ class NotificationQueueConsumerIntegrationTest extends PostgreSQLIntegrationTest
 		if (!start.await(10, TimeUnit.SECONDS)) {
 			throw new IllegalStateException("Concurrent consumers did not start in time");
 		}
-		return processingService.acquire(notificationId);
+		return processingService.acquire(notificationId).isPresent();
 	}
 
 	private UUID createPendingNotification() {

@@ -1,5 +1,8 @@
 package com.yuri.eventreservation.notification.service;
+import java.util.Optional;
 import java.util.UUID;
+import com.yuri.eventreservation.notification.repository.AcquiredNotification;
+import com.yuri.eventreservation.notification.repository.NotificationAcquisitionRepository;
 import com.yuri.eventreservation.notification.repository.NotificationRepository;
 import org.springframework.stereotype.Service;
 import org.springframework.context.annotation.Profile;
@@ -10,14 +13,18 @@ import org.springframework.transaction.annotation.Transactional;
 public class NotificationProcessingService {
 
 	private final NotificationRepository notificationRepository;
+	private final NotificationAcquisitionRepository acquisitionRepository;
 
-	public NotificationProcessingService(NotificationRepository notificationRepository) {
+	public NotificationProcessingService(
+			NotificationRepository notificationRepository,
+			NotificationAcquisitionRepository acquisitionRepository) {
 		this.notificationRepository = notificationRepository;
+		this.acquisitionRepository = acquisitionRepository;
 	}
 
 	@Transactional
-	public boolean acquire(UUID notificationId) {
-		return notificationRepository.acquireForProcessing(notificationId) == 1;
+	public Optional<AcquiredNotification> acquire(UUID notificationId) {
+		return acquisitionRepository.acquireForProcessing(notificationId);
 	}
 
 	@Transactional

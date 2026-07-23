@@ -141,6 +141,7 @@ PENDING or RETRY -> PROCESSING -> SENT
 - A consumer accepts only messages whose body is a valid notification UUID.
 - Invalid UUID messages are rejected without requeueing.
 - Before delivery, a notification is acquired by an atomic transition from `PENDING` or `RETRY` to `PROCESSING`.
+- The acquisition returns the persisted delivery data in the same database statement, without reloading the notification.
 - Only one concurrent consumer can acquire the same notification.
 - A message for a notification that cannot be acquired does not invoke the sender.
 - A successful sender result changes `PROCESSING` to `SENT`, fills `sentAt`, and clears its lock and last error.

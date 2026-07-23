@@ -131,6 +131,11 @@ The scheduled publisher selects a bounded page of `PENDING` notifications ordere
 
 Queue delivery may be duplicated. Before sending, the consumer atomically changes a notification from `PENDING` or `RETRY` to `PROCESSING`. Messages for records in another state do not trigger another send. Invalid message identifiers are rejected without requeueing.
 
+The acquisition uses one PostgreSQL `UPDATE ... RETURNING` statement that both
+changes the status and returns the channel, destination, and payload needed by
+the sender. The acquisition transaction commits before external delivery starts;
+the worker does not reload the notification after acquiring it.
+
 The current sender simulates e-mail delivery by logging the notification ID. Successful sends transition the record to `SENT`; expected or unexpected sender failures transition it to `FAILED` with a sanitized error value.
 
 There is currently no automatic transition from `FAILED` to `RETRY`, no retry backoff, and no recovery process for stale `PROCESSING` records. Exactly-once delivery to an external provider is not guaranteed because a process can fail after the provider accepts a message but before `SENT` is persisted.

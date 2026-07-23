@@ -15,14 +15,6 @@ public interface NotificationRepository extends JpaRepository<Notification, UUID
 	@Modifying(clearAutomatically = true, flushAutomatically = true)
 	@Query(value = """
 			UPDATE notifications
-			SET status = 'PROCESSING', locked_at = CURRENT_TIMESTAMP, last_error = NULL
-			WHERE id = :notificationId AND status IN ('PENDING', 'RETRY')
-			""", nativeQuery = true)
-	int acquireForProcessing(@Param("notificationId") UUID notificationId);
-
-	@Modifying(clearAutomatically = true, flushAutomatically = true)
-	@Query(value = """
-			UPDATE notifications
 			SET status = 'SENT', sent_at = CURRENT_TIMESTAMP, locked_at = NULL, last_error = NULL
 			WHERE id = :notificationId AND status = 'PROCESSING'
 			""", nativeQuery = true)

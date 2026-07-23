@@ -1,8 +1,7 @@
 package com.yuri.eventreservation.notification.service;
 import java.util.List;
 import java.util.UUID;
-import com.yuri.eventreservation.notification.model.Notification;
-import com.yuri.eventreservation.notification.repository.NotificationRepository;
+import com.yuri.eventreservation.notification.repository.AcquiredNotification;
 import com.yuri.eventreservation.notification.sender.NotificationSendCommand;
 import com.yuri.eventreservation.notification.sender.NotificationSendResult;
 import com.yuri.eventreservation.notification.sender.NotificationSender;
@@ -13,19 +12,18 @@ import org.springframework.context.annotation.Profile;
 @Profile("worker | default")
 public class NotificationDeliveryService {
 
-	private final NotificationRepository notificationRepository;
 	private final NotificationProcessingService processingService;
 	private final List<NotificationSender> senders;
 
-	public NotificationDeliveryService(NotificationRepository notificationRepository, NotificationProcessingService processingService, List<NotificationSender> senders) {
-		this.notificationRepository = notificationRepository;
+	public NotificationDeliveryService(
+			NotificationProcessingService processingService,
+			List<NotificationSender> senders) {
 		this.processingService = processingService;
 		this.senders = senders;
 	}
 
-	public void deliver(UUID notificationId) {
-		Notification notification = notificationRepository.findById(notificationId)
-				.orElseThrow(() -> new IllegalStateException("Acquired notification was not found"));
+	public void deliver(AcquiredNotification notification) {
+		UUID notificationId = notification.id();
 		NotificationSender sender = findSender(notification);
 		NotificationSendResult result;
 
@@ -45,18 +43,18 @@ public class NotificationDeliveryService {
 		}
 	}
 
-	private NotificationSender findSender(Notification notification) {
+	private NotificationSender findSender(AcquiredNotification notification) {
 		return senders.stream()
-				.filter(sender -> sender.channel() == notification.getChannel())
+				.filter(sender -> sender.channel() == notification.channel())
 				.findFirst()
 				.orElseThrow(() -> new IllegalStateException(
-						"No sender configured for channel " + notification.getChannel()));
+						"No sender configured for channel " + notification.channel()));
 	}
 
-	private NotificationSendCommand toCommand(Notification notification) {
+	private NotificationSendCommand toCommand(AcquiredNotification notification) {
 		return new NotificationSendCommand(
-				notification.getId(),
-				notification.getDestination(),
-				notification.getPayload());
+				notification.id(),
+				notification.destination(),
+				notification.payload());
 	}
 }
