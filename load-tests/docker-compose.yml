@@ -1,0 +1,101 @@
+services:
+  postgres:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_DB: event_reservation
+      POSTGRES_USER: event_reservation
+      POSTGRES_PASSWORD: event_reservation
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+      - ./validate.sql:/load-tests/validate.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U event_reservation -d event_reservation"]
+      interval: 2s
+      timeout: 3s
+      retries: 30
+
+  rabbitmq:
+    image: rabbitmq:4-management-alpine
+    environment:
+      RABBITMQ_DEFAULT_USER: event_reservation
+      RABBITMQ_DEFAULT_PASS: event_reservation
+    healthcheck:
+      test: ["CMD", "rabbitmq-diagnostics", "-q", "ping"]
+      interval: 3s
+      timeout: 5s
+      retries: 30
+
+  redis:
+    image: redis:7.4-alpine
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 2s
+      timeout: 3s
+      retries: 30
+
+  api:
+    image: event-reservation-load-test:local
+    build:
+      context: ..
+      dockerfile: Dockerfile.worker
+    environment:
+      SPRING_PROFILES_ACTIVE: api
+      DATABASE_URL: jdbc:postgresql://postgres:5432/event_reservation
+      RABBITMQ_HOST: rabbitmq
+      RABBITMQ_USERNAME: event_reservation
+      RABBITMQ_PASSWORD: event_reservation
+      REDIS_HOST: redis
+      REDIS_PORT: 6379
+      JWT_ISSUER: https://event-reservation-load-test.local
+      JWT_SECRET: MDEyMzQ1Njc4OTAxMjM0NTY3ODkwMTIzNDU2Nzg5MDE=
+      JWT_ACCESS_TOKEN_TTL: PT8H
+      RATE_LIMIT_ENABLED: "true"
+      RATE_LIMIT_TRUST_FORWARDED_FOR: "true"
+    depends_on:
+      postgres:
+        condition: service_healthy
+      rabbitmq:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "wget -q -O - http://localhost:8080/api/v1/health | grep -q 'UP'"]
+      interval: 3s
+      timeout: 5s
+      retries: 40
+
+  worker:
+    image: event-reservation-load-test:local
+    environment:
+      SPRING_PROFILES_ACTIVE: worker
+      DATABASE_URL: jdbc:postgresql://postgres:5432/event_reservation
+      RABBITMQ_HOST: rabbitmq
+      RABBITMQ_USERNAME: event_reservation
+      RABBITMQ_PASSWORD: event_reservation
+      NOTIFICATION_PUBLISHER_INTERVAL: 500
+      NOTIFICATION_PUBLISHER_BATCH_SIZE: 100
+    depends_on:
+      api:
+        condition: service_healthy
+      postgres:
+        condition: service_healthy
+      rabbitmq:
+        condition: service_healthy
+
+  k6:
+    image: grafana/k6:2.1.0
+    user: "${LOAD_TEST_UID:-1000}:${LOAD_TEST_GID:-1000}"
+    environment:
+      BASE_URL: http://api:8080
+      USER_COUNT: 1000
+    volumes:
+      - ./scripts:/scripts:ro
+      - ./results:/results
+    command: ["run", "/scripts/reservation-contention.js"]
+    depends_on:
+      api:
+        condition: service_healthy
+    profiles: ["load"]
+
+volumes:
+  postgres-data:
