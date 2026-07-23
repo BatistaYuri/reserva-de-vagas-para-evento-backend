@@ -169,6 +169,17 @@ PENDING or RETRY -> PROCESSING -> SENT
 - The current application relies on Spring's default error representation and `@ResponseStatus` exceptions.
 - Registration, login, health, and event catalog routes are public; reservation routes require JWT authentication.
 
+### Rate limiting
+
+- Rate limiting runs only in the API/default profiles and uses shared Redis counters.
+- Each rate-limit window defaults to one minute and is configurable.
+- All `/api/v1/**` routes share a limit of 60 requests per authenticated user, or per client IP for public requests, and window by default.
+- Exceeding a limit returns `429 Too Many Requests` with `Retry-After`.
+- Rate-limit identities are hashed before storage in Redis.
+- `X-Forwarded-For` is ignored by default. It is used only when explicitly enabled for deployment behind a trusted proxy.
+- Redis failure causes the rate-limit check to fail open; it does not make an otherwise valid API request fail.
+- Rate limiting protects API availability and abuse-sensitive routes; it does not replace authentication, database constraints, or transactional reservation guarantees.
+
 ## Out of scope in the current implementation
 
 - Administrative event management.
@@ -178,5 +189,5 @@ PENDING or RETRY -> PROCESSING -> SENT
 - Automatic notification retries, backoff, dead-letter handling, and stale-lock recovery.
 - A global structured error contract such as Problem Details.
 - Cache hit/miss metrics, cache stampede prevention, detail caching, and multi-region cache coordination.
-- Rate limiting and multi-region business coordination.
+- Multi-region business coordination.
 - Refresh tokens and access-token revocation.

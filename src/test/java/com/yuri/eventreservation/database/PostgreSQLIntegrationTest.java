@@ -20,5 +20,6 @@ public abstract class PostgreSQLIntegrationTest {
 		registry.add("auth.jwt.issuer", () -> "https://event-reservation-api.test");
 		registry.add("auth.jwt.secret", () -> "MDEyMzQ1Njc4OTAxMjM0NTY3ODkwMTIzNDU2Nzg5MDE=");
 		registry.add("auth.jwt.access-token-ttl", () -> "PT8H");
+		registry.add("rate-limit.enabled", () -> false);
 	}
 }

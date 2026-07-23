@@ -78,6 +78,33 @@ Authentication is stateless. The API does not create an HTTP session and expects
 
 Password hashes use Spring Security's delegating encoder with PBKDF2. Passwords, hashes, and access tokens are not returned by the user-registration representation or written to application logs.
 
+### HTTP rate limiting
+
+```text
+Authenticated/public request
+  -> route policy and user/IP identity
+  -> atomic Redis counter with TTL
+  -> allowed request or 429 Too Many Requests
+```
+
+The API applies one distributed fixed-window rate limit after JWT authentication
+to all `/api/v1/**` routes. It uses the authenticated JWT subject when available
+or the client IP otherwise. Identities are SHA-256 hashed before they become
+Redis key components.
+
+The default is 60 requests per identity in a one-minute window. The limit, the
+window, and the entire feature are configurable.
+
+Rejected requests return `429 Too Many Requests` and `Retry-After`. Redis
+increments and initial TTL assignment run atomically in one Lua script, so API
+instances share the same counter. Redis remains an availability-supporting
+component rather than a source of business truth: rate-limit Redis failures are
+fail-open and emit a sanitized warning.
+
+`X-Forwarded-For` is ignored by default to prevent clients from selecting their
+own rate-limit identity. It may be enabled only when the API is behind a trusted
+proxy that replaces or sanitizes that header.
+
 ### Reservation transaction
 
 ```text
@@ -150,6 +177,7 @@ src/main/java/com/yuri/eventreservation/
 │   ├── dto/
 │   ├── exception/
 │   └── service/
+├── ratelimit/
 ├── user/
 │   ├── exception/
 │   ├── model/
@@ -244,7 +272,7 @@ The public health endpoint belongs only to the API and default profiles. It repo
 
 ## Configuration and local runtime
 
-Application configuration is supplied through environment variables with local defaults for PostgreSQL, RabbitMQ, Redis, the HTTP port, and notification publishing settings. Redis uses `REDIS_HOST`, `REDIS_PORT`, `REDIS_CONNECT_TIMEOUT`, `REDIS_COMMAND_TIMEOUT`, and `EVENT_CATALOG_CACHE_TTL`. JWT configuration uses `JWT_ISSUER`, `JWT_SECRET`, and `JWT_ACCESS_TOKEN_TTL`; the secret is required and must be Base64 representing at least 256 bits.
+Application configuration is supplied through environment variables with local defaults for PostgreSQL, RabbitMQ, Redis, the HTTP port, and notification publishing settings. Redis uses `REDIS_HOST`, `REDIS_PORT`, `REDIS_CONNECT_TIMEOUT`, `REDIS_COMMAND_TIMEOUT`, and `EVENT_CATALOG_CACHE_TTL`. JWT configuration uses `JWT_ISSUER`, `JWT_SECRET`, and `JWT_ACCESS_TOKEN_TTL`; the secret is required and must be Base64 representing at least 256 bits. Rate limiting uses `RATE_LIMIT_ENABLED`, `RATE_LIMIT_TRUST_FORWARDED_FOR`, `RATE_LIMIT_WINDOW`, and `RATE_LIMIT_LIMIT`.
 
 `docker-compose.yml` defines PostgreSQL, Redis, RabbitMQ, API, and worker services. The API waits for the local Redis healthcheck, while the worker has no Redis dependency. API and worker use the same image with different active profiles. Security controllers, JWT configuration, the filter chain, and cache infrastructure exist only in `api | default`; the non-web `worker` profile creates none of them. `Dockerfile.worker` builds the application and runs the resulting JAR as a non-root user; despite its name, the profile can be overridden for the API service.
 
@@ -264,6 +292,7 @@ The test suite includes:
 - reservation persistence, service, HTTP, rollback, and concurrent-request tests;
 - notification persistence, publishing, consumer, delivery, and pending-publication tests;
 - API and worker profile tests.
+- Redis-backed HTTP rate-limit, identity-isolation, and fail-open tests.
 
 PostgreSQL-dependent behavior is tested against PostgreSQL Testcontainers. Event
 cache behavior is tested with a Redis container, including a separate unavailable

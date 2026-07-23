@@ -13,6 +13,7 @@ import com.yuri.eventreservation.notification.queue.NotificationQueuePublisher;
 import com.yuri.eventreservation.notification.worker.NotificationQueueConsumer;
 import com.yuri.eventreservation.notification.worker.PendingNotificationPublisher;
 import com.yuri.eventreservation.reservation.controller.ReservationController;
+import com.yuri.eventreservation.ratelimit.RateLimitFilter;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -35,6 +36,7 @@ class ApiRuntimeProfileIntegrationTest extends PostgreSQLIntegrationTest {
 		assertThat(applicationContext.getBeansOfType(HealthController.class)).hasSize(1);
 		assertThat(applicationContext.getBeansOfType(ReservationController.class)).hasSize(1);
 		assertThat(applicationContext.getBeansOfType(FilterChainProxy.class)).hasSize(1);
+		assertThat(applicationContext.getBeansOfType(RateLimitFilter.class)).hasSize(1);
 		assertThat(applicationContext.getBeansOfType(NotificationQueuePublisher.class)).isEmpty();
 		assertThat(applicationContext.getBeansOfType(PendingNotificationPublisher.class)).isEmpty();
 		assertThat(applicationContext.getBeansOfType(NotificationQueueConsumer.class)).isEmpty();

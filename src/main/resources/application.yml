@@ -42,3 +42,9 @@ auth:
     issuer: ${JWT_ISSUER:https://event-reservation-api}
     secret: ${JWT_SECRET}
     access-token-ttl: ${JWT_ACCESS_TOKEN_TTL:PT8H}
+
+rate-limit:
+  enabled: ${RATE_LIMIT_ENABLED:true}
+  trust-forwarded-for: ${RATE_LIMIT_TRUST_FORWARDED_FOR:false}
+  window: ${RATE_LIMIT_WINDOW:1m}
+  limit: ${RATE_LIMIT_LIMIT:60}
