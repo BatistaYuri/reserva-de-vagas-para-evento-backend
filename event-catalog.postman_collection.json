@@ -1,0 +1,1318 @@
+{
+  "info": {
+    "_postman_id": "7594388a-6e9c-47f5-aea9-466779d07c04",
+    "name": "Event Reservation API",
+    "description": "Collection completa da API de reserva de eventos.\n\nExecução recomendada:\n1. Inicie a aplicação e confirme a variável `baseUrl`.\n2. Execute as pastas na ordem apresentada.\n3. O cadastro gera um e-mail único; login, tokens, IDs de usuário e reserva são armazenados automaticamente.\n4. A pasta `Cenários dependentes de estado` pressupõe os eventos iniciais do Flyway e funciona melhor com um banco recém-criado.\n5. O cenário de rate limit é manual para não bloquear acidentalmente os demais requests.\n\nAs reservas não recebem body: o usuário é identificado pelo JWT.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "event": [
+    {
+      "listen": "test",
+      "script": {
+        "type": "text/javascript",
+        "exec": [
+          "pm.test('Tempo de resposta abaixo de 5 segundos', function () {",
+          "  pm.expect(pm.response.responseTime).to.be.below(5000);",
+          "});"
+        ]
+      }
+    }
+  ],
+  "variable": [
+    {
+      "key": "baseUrl",
+      "value": "http://localhost:8080",
+      "type": "string",
+      "description": "URL da API. Altere para o endereço do backend publicado quando necessário."
+    },
+    {
+      "key": "userName",
+      "value": "Maria Silva",
+      "type": "string"
+    },
+    {
+      "key": "userEmail",
+      "value": "",
+      "type": "string",
+      "description": "Gerado automaticamente pelo request de cadastro."
+    },
+    {
+      "key": "userPassword",
+      "value": "secure-password-123",
+      "type": "string"
+    },
+    {
+      "key": "userId",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "accessToken",
+      "value": "",
+      "type": "string",
+      "description": "Preenchido automaticamente após o login principal."
+    },
+    {
+      "key": "secondaryUserEmail",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "secondaryAccessToken",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "eventId",
+      "value": "00000000-0000-0000-0000-000000000002",
+      "type": "string",
+      "description": "Evento principal usado no fluxo feliz. O evento inicial 002 possui capacidade 50."
+    },
+    {
+      "key": "fullEventId",
+      "value": "00000000-0000-0000-0000-000000000003",
+      "type": "string",
+      "description": "Evento inicial com capacidade 1, usado no cenário de evento lotado."
+    },
+    {
+      "key": "reservationId",
+      "value": "",
+      "type": "string",
+      "description": "Preenchido automaticamente após a criação da reserva."
+    },
+    {
+      "key": "unknownId",
+      "value": "00000000-0000-0000-0000-000000000099",
+      "type": "string"
+    },
+    {
+      "key": "malformedId",
+      "value": "not-a-uuid",
+      "type": "string"
+    }
+  ],
+  "item": [
+    {
+      "name": "Health",
+      "item": [
+        {
+          "name": "Health check",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Retorna 200 OK', function () {",
+                  "  pm.response.to.have.status(200);",
+                  "});",
+                  "pm.test('Informa que a aplicação está disponível', function () {",
+                  "  const json = pm.response.json();",
+                  "  pm.expect(json).to.have.property('status', 'UP');",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "noauth"
+            },
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/v1/health",
+            "description": "Endpoint público usado para verificar se a API está disponível."
+          },
+          "response": [
+            {
+              "name": "200 - Aplicação disponível",
+              "originalRequest": {
+                "method": "GET",
+                "header": [],
+                "url": "{{baseUrl}}/api/v1/health"
+              },
+              "status": "OK",
+              "code": 200,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "cookie": [],
+              "body": "{\n  \"status\": \"UP\"\n}"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Autenticação",
+      "description": "Cadastro, validação, duplicidade e login. Execute na ordem para que as variáveis sejam preenchidas.",
+      "item": [
+        {
+          "name": "Cadastrar usuário",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const suffix = `${Date.now()}-${Math.floor(Math.random() * 100000)}`;",
+                  "pm.collectionVariables.set('userEmail', `maria.silva+${suffix}@example.com`);"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Retorna 201 Created', function () {",
+                  "  pm.response.to.have.status(201);",
+                  "});",
+                  "pm.test('Retorna usuário normalizado sem credenciais', function () {",
+                  "  const json = pm.response.json();",
+                  "  pm.expect(json.id).to.match(/^[0-9a-f-]{36}$/i);",
+                  "  pm.expect(json.name).to.eql(pm.collectionVariables.get('userName'));",
+                  "  pm.expect(json.email).to.eql(pm.collectionVariables.get('userEmail').toLowerCase());",
+                  "  pm.expect(json.createdAt).to.be.a('string');",
+                  "  pm.expect(json).not.to.have.property('password');",
+                  "  pm.expect(json).not.to.have.property('passwordHash');",
+                  "  pm.collectionVariables.set('userId', json.id);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "noauth"
+            },
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"  {{userName}}  \",\n  \"email\": \"  {{userEmail}}  \",\n  \"password\": \"{{userPassword}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": "{{baseUrl}}/api/v1/auth/register",
+            "description": "Gera um e-mail único antes da chamada. Nome e e-mail são enviados com espaços para demonstrar a normalização."
+          },
+          "response": [
+            {
+              "name": "201 - Usuário criado",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"name\": \"Maria Silva\",\n  \"email\": \"maria@example.com\",\n  \"password\": \"secure-password-123\"\n}"
+                },
+                "url": "{{baseUrl}}/api/v1/auth/register"
+              },
+              "status": "Created",
+              "code": 201,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "cookie": [],
+              "body": "{\n  \"id\": \"6f2031b4-295f-47f8-a083-82b5b12b7691\",\n  \"name\": \"Maria Silva\",\n  \"email\": \"maria@example.com\",\n  \"createdAt\": \"2026-07-23T13:45:00Z\"\n}"
+            }
+          ]
+        },
+        {
+          "name": "Rejeitar e-mail duplicado",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Retorna 409 Conflict', function () {",
+                  "  pm.response.to.have.status(409);",
+                  "});",
+                  "pm.test('Não expõe detalhes internos', function () {",
+                  "  pm.expect(pm.response.text()).to.eql('');",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "noauth"
+            },
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Outro Nome\",\n  \"email\": \"  {{userEmail}}  \",\n  \"password\": \"{{userPassword}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": "{{baseUrl}}/api/v1/auth/register",
+            "description": "Execute após `Cadastrar usuário`. O e-mail normalizado deve continuar único."
+          },
+          "response": []
+        },
+        {
+          "name": "Rejeitar cadastro inválido",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Retorna 400 Bad Request', function () {",
+                  "  pm.response.to.have.status(400);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "noauth"
+            },
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \" \",\n  \"email\": \"email-invalido\",\n  \"password\": \"curta\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": "{{baseUrl}}/api/v1/auth/register",
+            "description": "Demonstra as validações de nome obrigatório, formato do e-mail e senha entre 8 e 64 caracteres."
+          },
+          "response": []
+        },
+        {
+          "name": "Login",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Retorna 200 OK', function () {",
+                  "  pm.response.to.have.status(200);",
+                  "});",
+                  "pm.test('Retorna um Bearer token', function () {",
+                  "  const json = pm.response.json();",
+                  "  pm.expect(json.accessToken).to.be.a('string').and.not.empty;",
+                  "  pm.expect(json.tokenType).to.eql('Bearer');",
+                  "  pm.expect(json.expiresIn).to.be.a('number').and.above(0);",
+                  "  pm.collectionVariables.set('accessToken', json.accessToken);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "noauth"
+            },
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"  {{userEmail}}  \",\n  \"password\": \"{{userPassword}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": "{{baseUrl}}/api/v1/auth/login",
+            "description": "Salva o JWT em `accessToken`, usado automaticamente nos requests de reserva."
+          },
+          "response": [
+            {
+              "name": "200 - Login realizado",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "body": {
+                  "mode": "raw",
+                  "raw": "{\n  \"email\": \"maria@example.com\",\n  \"password\": \"secure-password-123\"\n}"
+                },
+                "url": "{{baseUrl}}/api/v1/auth/login"
+              },
+              "status": "OK",
+              "code": 200,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "cookie": [],
+              "body": "{\n  \"accessToken\": \"eyJhbGciOiJIUzI1NiJ9.example.signature\",\n  \"tokenType\": \"Bearer\",\n  \"expiresIn\": 28800\n}"
+            }
+          ]
+        },
+        {
+          "name": "Rejeitar credenciais inválidas",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Retorna 401 Unauthorized', function () {",
+                  "  pm.response.to.have.status(401);",
+                  "});",
+                  "pm.test('Não revela se o e-mail existe', function () {",
+                  "  pm.expect(pm.response.text()).to.eql('');",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "noauth"
+            },
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"{{userEmail}}\",\n  \"password\": \"senha-incorreta\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": "{{baseUrl}}/api/v1/auth/login"
+          },
+          "response": []
+        },
+        {
+          "name": "Rejeitar login inválido",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Retorna 400 Bad Request', function () {",
+                  "  pm.response.to.have.status(400);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "noauth"
+            },
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"email-invalido\",\n  \"password\": \"senha-valida\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": "{{baseUrl}}/api/v1/auth/login"
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "Eventos",
+      "description": "Catálogo público. A listagem pode vir do cache; o detalhe consulta a disponibilidade atual.",
+      "item": [
+        {
+          "name": "Listar eventos",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Retorna 200 OK', function () {",
+                  "  pm.response.to.have.status(200);",
+                  "});",
+                  "pm.test('Retorna uma lista ordenada por início', function () {",
+                  "  const json = pm.response.json();",
+                  "  pm.expect(json).to.be.an('array');",
+                  "  json.forEach(function (event) {",
+                  "    pm.expect(event.id).to.match(/^[0-9a-f-]{36}$/i);",
+                  "    pm.expect(event.name).to.be.a('string');",
+                  "    pm.expect(event.startsAt).to.be.a('string');",
+                  "    pm.expect(event.location).to.be.a('string');",
+                  "    pm.expect(event.available).to.be.a('boolean');",
+                  "    pm.expect(event).not.to.have.property('capacity');",
+                  "    pm.expect(event).not.to.have.property('reservedCount');",
+                  "  });",
+                  "  const starts = json.map(function (event) { return Date.parse(event.startsAt); });",
+                  "  pm.expect(starts).to.eql([...starts].sort(function (a, b) { return a - b; }));",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "noauth"
+            },
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/v1/events",
+            "description": "Retorna os eventos por data de início. Expõe apenas a disponibilidade booleana e pode usar o cache do Redis."
+          },
+          "response": [
+            {
+              "name": "200 - Catálogo",
+              "originalRequest": {
+                "method": "GET",
+                "header": [],
+                "url": "{{baseUrl}}/api/v1/events"
+              },
+              "status": "OK",
+              "code": 200,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "cookie": [],
+              "body": "[\n  {\n    \"id\": \"00000000-0000-0000-0000-000000000001\",\n    \"name\": \"Workshop de Arquitetura de Software\",\n    \"startsAt\": \"2026-08-15T12:00:00Z\",\n    \"location\": \"Online\",\n    \"available\": true\n  },\n  {\n    \"id\": \"00000000-0000-0000-0000-000000000002\",\n    \"name\": \"Meetup de Java & Spring\",\n    \"startsAt\": \"2026-08-22T12:00:00Z\",\n    \"location\": \"São Paulo/SP\",\n    \"available\": true\n  }\n]"
+            }
+          ]
+        },
+        {
+          "name": "Buscar evento por ID",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Retorna 200 OK', function () {",
+                  "  pm.response.to.have.status(200);",
+                  "});",
+                  "pm.test('Retorna detalhes e disponibilidade numérica', function () {",
+                  "  const json = pm.response.json();",
+                  "  pm.expect(json.id).to.eql(pm.collectionVariables.get('eventId'));",
+                  "  pm.expect(json.name).to.be.a('string');",
+                  "  pm.expect(json.capacity).to.be.a('number').and.above(0);",
+                  "  pm.expect(json.availableSpots).to.be.a('number').and.within(0, json.capacity);",
+                  "  pm.expect(json).not.to.have.property('reservedCount');",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "noauth"
+            },
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/v1/events/{{eventId}}",
+            "description": "Consulta diretamente a disponibilidade atual do evento; esta rota não usa o cache do catálogo."
+          },
+          "response": [
+            {
+              "name": "200 - Detalhes do evento",
+              "originalRequest": {
+                "method": "GET",
+                "header": [],
+                "url": "{{baseUrl}}/api/v1/events/{{eventId}}"
+              },
+              "status": "OK",
+              "code": 200,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "cookie": [],
+              "body": "{\n  \"id\": \"00000000-0000-0000-0000-000000000002\",\n  \"name\": \"Meetup de Java & Spring\",\n  \"startsAt\": \"2026-08-22T12:00:00Z\",\n  \"location\": \"São Paulo/SP\",\n  \"capacity\": 50,\n  \"availableSpots\": 50\n}"
+            }
+          ]
+        },
+        {
+          "name": "Evento inexistente",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Retorna 404 Not Found', function () {",
+                  "  pm.response.to.have.status(404);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "noauth"
+            },
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/v1/events/{{unknownId}}"
+          },
+          "response": []
+        },
+        {
+          "name": "ID de evento inválido",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Retorna 400 Bad Request', function () {",
+                  "  pm.response.to.have.status(400);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "noauth"
+            },
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/v1/events/{{malformedId}}"
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "Reservas",
+      "description": "Fluxo autenticado principal. O token do usuário é herdado pela pasta.",
+      "auth": {
+        "type": "bearer",
+        "bearer": [
+          {
+            "key": "token",
+            "value": "{{accessToken}}",
+            "type": "string"
+          }
+        ]
+      },
+      "item": [
+        {
+          "name": "Criar reserva",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Retorna 201 Created', function () {",
+                  "  pm.response.to.have.status(201);",
+                  "});",
+                  "pm.test('Cria uma reserva confirmada sem expor o usuário', function () {",
+                  "  const json = pm.response.json();",
+                  "  pm.expect(json.id).to.match(/^[0-9a-f-]{36}$/i);",
+                  "  pm.expect(json.eventId).to.eql(pm.collectionVariables.get('eventId'));",
+                  "  pm.expect(json.status).to.eql('CONFIRMED');",
+                  "  pm.expect(json.createdAt).to.be.a('string');",
+                  "  pm.expect(json).not.to.have.property('userId');",
+                  "  pm.expect(json).not.to.have.property('participantEmail');",
+                  "  pm.collectionVariables.set('reservationId', json.id);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/v1/events/{{eventId}}/reservations",
+            "description": "Não possui body. A identidade do participante vem exclusivamente do JWT e a reserva, o consumo da vaga e a notificação pendente são persistidos na mesma transação."
+          },
+          "response": [
+            {
+              "name": "201 - Reserva confirmada",
+              "originalRequest": {
+                "method": "POST",
+                "header": [
+                  {
+                    "key": "Authorization",
+                    "value": "Bearer {{accessToken}}"
+                  }
+                ],
+                "url": "{{baseUrl}}/api/v1/events/{{eventId}}/reservations"
+              },
+              "status": "Created",
+              "code": 201,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "cookie": [],
+              "body": "{\n  \"id\": \"8f87d38e-9aa0-4a3d-b9d3-055b52768890\",\n  \"eventId\": \"00000000-0000-0000-0000-000000000002\",\n  \"status\": \"CONFIRMED\",\n  \"createdAt\": \"2026-07-23T13:45:00Z\"\n}"
+            }
+          ]
+        },
+        {
+          "name": "Listar minhas reservas",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Retorna 200 OK', function () {",
+                  "  pm.response.to.have.status(200);",
+                  "});",
+                  "pm.test('Retorna somente dados públicos das reservas', function () {",
+                  "  const json = pm.response.json();",
+                  "  pm.expect(json).to.be.an('array');",
+                  "  json.forEach(function (reservation) {",
+                  "    pm.expect(reservation.id).to.match(/^[0-9a-f-]{36}$/i);",
+                  "    pm.expect(reservation.eventId).to.match(/^[0-9a-f-]{36}$/i);",
+                  "    pm.expect(reservation.eventName).to.be.a('string');",
+                  "    pm.expect(reservation.status).to.eql('CONFIRMED');",
+                  "    pm.expect(reservation).not.to.have.property('userId');",
+                  "    pm.expect(reservation).not.to.have.property('participantEmail');",
+                  "  });",
+                  "  const created = json.map(function (reservation) { return Date.parse(reservation.createdAt); });",
+                  "  pm.expect(created).to.eql([...created].sort(function (a, b) { return b - a; }));",
+                  "});",
+                  "pm.test('Contém a reserva criada no fluxo', function () {",
+                  "  const reservationId = pm.collectionVariables.get('reservationId');",
+                  "  const ids = pm.response.json().map(function (reservation) { return reservation.id; });",
+                  "  pm.expect(ids).to.include(reservationId);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/v1/reservations",
+            "description": "Lista somente as reservas do usuário autenticado, da mais recente para a mais antiga."
+          },
+          "response": [
+            {
+              "name": "200 - Minhas reservas",
+              "originalRequest": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Authorization",
+                    "value": "Bearer {{accessToken}}"
+                  }
+                ],
+                "url": "{{baseUrl}}/api/v1/reservations"
+              },
+              "status": "OK",
+              "code": 200,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "cookie": [],
+              "body": "[\n  {\n    \"id\": \"8f87d38e-9aa0-4a3d-b9d3-055b52768890\",\n    \"eventId\": \"00000000-0000-0000-0000-000000000002\",\n    \"eventName\": \"Meetup de Java & Spring\",\n    \"startsAt\": \"2026-08-22T12:00:00Z\",\n    \"location\": \"São Paulo/SP\",\n    \"status\": \"CONFIRMED\",\n    \"createdAt\": \"2026-07-23T13:45:00Z\"\n  }\n]"
+            }
+          ]
+        },
+        {
+          "name": "Buscar minha reserva por ID",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Retorna 200 OK', function () {",
+                  "  pm.response.to.have.status(200);",
+                  "});",
+                  "pm.test('Retorna a reserva criada', function () {",
+                  "  const json = pm.response.json();",
+                  "  pm.expect(json.id).to.eql(pm.collectionVariables.get('reservationId'));",
+                  "  pm.expect(json.eventId).to.eql(pm.collectionVariables.get('eventId'));",
+                  "  pm.expect(json.status).to.eql('CONFIRMED');",
+                  "  pm.expect(json).not.to.have.property('userId');",
+                  "  pm.expect(json).not.to.have.property('participantName');",
+                  "  pm.expect(json).not.to.have.property('participantEmail');",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Accept",
+                "value": "application/json"
+              }
+            ],
+            "url": "{{baseUrl}}/api/v1/reservations/{{reservationId}}",
+            "description": "Retorna 404 tanto para uma reserva inexistente quanto para uma reserva pertencente a outro usuário."
+          },
+          "response": [
+            {
+              "name": "200 - Detalhes da reserva",
+              "originalRequest": {
+                "method": "GET",
+                "header": [
+                  {
+                    "key": "Authorization",
+                    "value": "Bearer {{accessToken}}"
+                  }
+                ],
+                "url": "{{baseUrl}}/api/v1/reservations/{{reservationId}}"
+              },
+              "status": "OK",
+              "code": 200,
+              "_postman_previewlanguage": "json",
+              "header": [
+                {
+                  "key": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "cookie": [],
+              "body": "{\n  \"id\": \"8f87d38e-9aa0-4a3d-b9d3-055b52768890\",\n  \"eventId\": \"00000000-0000-0000-0000-000000000002\",\n  \"eventName\": \"Meetup de Java & Spring\",\n  \"startsAt\": \"2026-08-22T12:00:00Z\",\n  \"location\": \"São Paulo/SP\",\n  \"status\": \"CONFIRMED\",\n  \"createdAt\": \"2026-07-23T13:45:00Z\"\n}"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "Erros de reservas",
+      "description": "Cenários negativos independentes e de autorização. Requer o login principal, exceto quando indicado.",
+      "auth": {
+        "type": "bearer",
+        "bearer": [
+          {
+            "key": "token",
+            "value": "{{accessToken}}",
+            "type": "string"
+          }
+        ]
+      },
+      "item": [
+        {
+          "name": "Rejeitar reserva duplicada",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Retorna 409 Conflict', function () {",
+                  "  pm.response.to.have.status(409);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": "{{baseUrl}}/api/v1/events/{{eventId}}/reservations",
+            "description": "Execute depois do fluxo feliz. O mesmo usuário não pode reservar duas vezes o mesmo evento."
+          },
+          "response": []
+        },
+        {
+          "name": "Rejeitar evento inexistente",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Retorna 404 Not Found', function () {",
+                  "  pm.response.to.have.status(404);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": "{{baseUrl}}/api/v1/events/{{unknownId}}/reservations"
+          },
+          "response": []
+        },
+        {
+          "name": "Rejeitar ID de evento inválido",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Retorna 400 Bad Request', function () {",
+                  "  pm.response.to.have.status(400);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [],
+            "url": "{{baseUrl}}/api/v1/events/{{malformedId}}/reservations"
+          },
+          "response": []
+        },
+        {
+          "name": "Reserva inexistente",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Retorna 404 Not Found', function () {",
+                  "  pm.response.to.have.status(404);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/v1/reservations/{{unknownId}}"
+          },
+          "response": []
+        },
+        {
+          "name": "Rejeitar ID de reserva inválido",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Retorna 400 Bad Request', function () {",
+                  "  pm.response.to.have.status(400);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/v1/reservations/{{malformedId}}"
+          },
+          "response": []
+        },
+        {
+          "name": "Rejeitar acesso sem token",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Retorna 401 Unauthorized', function () {",
+                  "  pm.response.to.have.status(401);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "noauth"
+            },
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/v1/reservations",
+            "description": "Sobrescreve a autenticação herdada e envia o request sem Authorization."
+          },
+          "response": []
+        },
+        {
+          "name": "Rejeitar token inválido",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Retorna 401 Unauthorized', function () {",
+                  "  pm.response.to.have.status(401);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "token-invalido",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/v1/reservations"
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "Cenários dependentes de estado",
+      "description": "Execute depois do fluxo feliz e preferencialmente em um banco recém-criado. Estes requests criam um segundo usuário e ocupam o evento inicial de capacidade 1.",
+      "item": [
+        {
+          "name": "1. Cadastrar segundo usuário",
+          "event": [
+            {
+              "listen": "prerequest",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "const suffix = `${Date.now()}-${Math.floor(Math.random() * 100000)}`;",
+                  "pm.collectionVariables.set('secondaryUserEmail', `joao.silva+${suffix}@example.com`);"
+                ]
+              }
+            },
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Retorna 201 Created', function () {",
+                  "  pm.response.to.have.status(201);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "noauth"
+            },
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"João Silva\",\n  \"email\": \"{{secondaryUserEmail}}\",\n  \"password\": \"{{userPassword}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": "{{baseUrl}}/api/v1/auth/register"
+          },
+          "response": []
+        },
+        {
+          "name": "2. Login do segundo usuário",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Retorna 200 OK', function () {",
+                  "  pm.response.to.have.status(200);",
+                  "});",
+                  "pm.test('Salva o token secundário', function () {",
+                  "  const json = pm.response.json();",
+                  "  pm.expect(json.accessToken).to.be.a('string').and.not.empty;",
+                  "  pm.collectionVariables.set('secondaryAccessToken', json.accessToken);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "noauth"
+            },
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"{{secondaryUserEmail}}\",\n  \"password\": \"{{userPassword}}\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": "{{baseUrl}}/api/v1/auth/login"
+          },
+          "response": []
+        },
+        {
+          "name": "3. Ocultar reserva de outro usuário",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Retorna 404 Not Found', function () {",
+                  "  pm.response.to.have.status(404);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{secondaryAccessToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/v1/reservations/{{reservationId}}",
+            "description": "A API retorna 404 para não revelar que a reserva de outro usuário existe."
+          },
+          "response": []
+        },
+        {
+          "name": "4. Ocupar evento de uma vaga",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Retorna 201 Created', function () {",
+                  "  pm.response.to.have.status(201);",
+                  "});",
+                  "pm.test('Confirma a única vaga', function () {",
+                  "  const json = pm.response.json();",
+                  "  pm.expect(json.eventId).to.eql(pm.collectionVariables.get('fullEventId'));",
+                  "  pm.expect(json.status).to.eql('CONFIRMED');",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{accessToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "POST",
+            "header": [],
+            "url": "{{baseUrl}}/api/v1/events/{{fullEventId}}/reservations",
+            "description": "Usa o evento inicial 003, que possui capacidade 1. Requer que ele ainda esteja disponível."
+          },
+          "response": []
+        },
+        {
+          "name": "5. Rejeitar evento lotado",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Retorna 409 Conflict', function () {",
+                  "  pm.response.to.have.status(409);",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{secondaryAccessToken}}",
+                  "type": "string"
+                }
+              ]
+            },
+            "method": "POST",
+            "header": [],
+            "url": "{{baseUrl}}/api/v1/events/{{fullEventId}}/reservations",
+            "description": "O segundo usuário tenta reservar depois que a única vaga foi consumida."
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "Rate limit (manual)",
+      "description": "O limite padrão é compartilhado por todas as rotas `/api/v1/**`: 60 requests por minuto por usuário autenticado ou IP público. Execute este request repetidamente somente em um ambiente de teste; ao exceder o limite, a API deve responder 429 e enviar `Retry-After`.",
+      "item": [
+        {
+          "name": "Verificar rate limit",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Retorna sucesso ou limite excedido', function () {",
+                  "  pm.expect([200, 429]).to.include(pm.response.code);",
+                  "});",
+                  "if (pm.response.code === 429) {",
+                  "  pm.test('Retorna Retry-After numérico', function () {",
+                  "    pm.expect(pm.response.headers.get('Retry-After')).to.match(/^\\d+$/);",
+                  "  });",
+                  "}"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "auth": {
+              "type": "noauth"
+            },
+            "method": "GET",
+            "header": [],
+            "url": "{{baseUrl}}/api/v1/health",
+            "description": "Use o Runner para repetir este request mais de 60 vezes dentro de um minuto. Não execute junto do fluxo principal, pois o contador é compartilhado entre as rotas."
+          },
+          "response": []
+        }
+      ]
+    }
+  ]
+}
